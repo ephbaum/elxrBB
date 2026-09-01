@@ -1,79 +1,95 @@
-# ElxrBB - A Phoenix Forum Application
+# elxrBB
 
-## About This Project
+A bulletin board — the phpBB shape: forums, topics, threaded replies, who's
+online — built on OTP rather than on a request/response framework with a
+database behind it.
 
-This is a learning project to build a forum application using Elixir and Phoenix, documented through a comprehensive tutorial. The goal is to create a modern, real-time forum with features like user authentication, threaded discussions, voting, and more.
+```
+$ mix test --include distributed
+1 doctest, 118 tests, 0 failures
+```
 
-## Project Restart (October 2025)
+## Status
 
-This project was restarted with a clean slate to align the codebase with modern Phoenix patterns and the tutorial lessons. The original development work (2023) is preserved in the `archive/initial-attempt` branch.
+**The core domain and runtime are built and tested. There is no web layer yet.**
 
-### Why the Restart?
+| Layer | State |
+|---|---|
+| `ElxrBB.Board` — users, forums, topics, posts | done, tested |
+| `ElxrBB.PubSub` — cluster-wide events over `:pg` | done, tested across real nodes |
+| `ElxrBB.Presence` — who's online, cluster-wide | done, tested across real nodes |
+| `ElxrBB.Counters` — write-hot counts kept out of the database | done, tested under concurrency |
+| `ElxrBB.Board.Store.ETS` — in-memory store | done, tested |
+| `ElxrBB.Board.Store.Postgres` | not started |
+| Phoenix + LiveView web layer | not started |
 
-The original project had several issues:
-- Tutorial lessons didn't match the actual implementation
-- Outdated Phoenix patterns and syntax
-- Missing core forum functionality
-- Inconsistent code structure
+The core has **no dependencies**. Everything above is OTP: `:pg`, `:ets`,
+`GenServer`, `Supervisor`, process monitors. That is not asceticism — see
+[ARCHITECTURE.md](ARCHITECTURE.md) — but it does mean `mix test` runs with
+nothing installed and nothing running.
 
-This fresh start allows us to:
-- Follow the tutorial lessons step-by-step
-- Use modern Phoenix patterns (LiveView, HEEx, etc.)
-- Validate each lesson as we build
-- Maintain clean, consistent code
+## Try it
 
-## Current Status
+```console
+$ mix test                       # the domain, presence, counters, pubsub
+$ mix test --include distributed # the above, plus real multi-node tests
+$ iex -S mix
+```
 
-- **Lesson 1**: Environment Setup - Not started
-- **Lesson 2**: User Authentication - Not started  
-- **Lesson 3**: Forum Functionality - Not started
-- **Lessons 4+**: Advanced Features - Planned
+```elixir
+{:ok, forum} = ElxrBB.Board.create_forum(%{name: "Elixir & OTP"})
+{:ok, ada}   = ElxrBB.Board.create_user(%{username: "ada"})
 
-## Tutorial
+ElxrBB.Board.subscribe_to_forum(forum.id)
 
-Follow along with the complete tutorial at: 
-https://github.com/ephbaum/elxrBB-tutorial
+{:ok, topic, _post} =
+  ElxrBB.Board.create_topic(%{
+    forum_id: forum.id,
+    user_id: ada.id,
+    title: "Why processes?",
+    body: "Because failure is local."
+  })
 
-The tutorial provides step-by-step instructions for building this application from scratch.
+flush()
+#=> {:topic_created, %ElxrBB.Board.Topic{title: "Why processes?", ...}}
 
-## Getting Started
+ElxrBB.Board.view_topic(topic.id)   #=> 1  (an ETS increment, not a write)
+ElxrBB.Presence.track({:topic, topic.id}, ada.id, %{username: "ada"})
+ElxrBB.Presence.count({:topic, topic.id})  #=> 1
+```
 
-Once we begin implementing the lessons, you'll be able to:
+Two nodes, to watch the interesting part:
 
-1. Clone this repository
-2. Follow the tutorial lessons
-3. Build the application step-by-step
-4. Learn modern Phoenix development patterns
+```console
+$ iex --sname a --cookie board -S mix
+$ iex --sname b --cookie board -S mix
+```
 
-## Historical Context
+```elixir
+# on b
+iex(b@host)> Node.connect(:a@host)
+iex(b@host)> ElxrBB.PubSub.subscribe({:forum, 1})
 
-The original attempt at this project is preserved in the `archive/initial-attempt` branch. It represents valuable learning about working with AI assistance and the challenges of maintaining tutorial/code alignment.
+# on a
+iex(a@host)> ElxrBB.PubSub.broadcast({:forum, 1}, :hello)
 
-The original work includes:
-- 23 commits showing the development journey
-- Pow authentication implementation
-- Docker configuration
-- Various debugging attempts and lessons learned
+# on b
+iex(b@host)> flush()
+#=> :hello
+```
 
-## Technology Stack
+## What this is a rewrite of
 
-- **Elixir** - Functional programming language
-- **Phoenix** - Web framework for Elixir
-- **LiveView** - Real-time, interactive web interfaces
-- **PostgreSQL** - Database
-- **Tailwind CSS** - Styling
-- **Pow** - Authentication library
+The 2023 version of this project was a Phoenix skeleton with `mix phx.gen.live`
+output on top of it, written alongside a tutorial that described something
+else. It never ran on two nodes, and there was nothing between the generated
+LiveViews and `Repo` to test. Both the app and the tutorial are honest about
+that history: see [CHANGELOG.md](CHANGELOG.md) and the
+`archive/initial-attempt` branch.
 
-## License
+This rewrite starts from the part that was missing — a domain worth putting a
+web layer on — and adds the framework afterwards.
 
-This project is licensed under the GPL-3.0 License - see the [LICENSE](LICENSE) file for details.
+## Licence
 
-## Contributing
-
-This is a learning project, but contributions are welcome! Please see the tutorial repository for the most up-to-date development guidelines.
-
-## Links
-
-- **Application Repository**: https://github.com/ephbaum/elxrBB
-- **Tutorial Repository**: https://github.com/ephbaum/elxrBB-tutorial
-- **Original Work**: See `archive/initial-attempt` branch
+GPL-3.0.

@@ -1,41 +1,38 @@
 # Changelog
 
-All notable changes to this project will be documented in this file.
-
 ## [Unreleased]
 
-### Added
-- Project restart documentation
-- Archive branch for original work
-- Fresh Phoenix project structure
+### Added — OTP core (2026-09)
 
-### Changed
-- Complete project restart from scratch
-- Modern Phoenix patterns and structure
+Rebuilt the application from the domain outward, with no framework and no
+dependencies.
 
-## [2023-04-09] - Original Project
+- `ElxrBB.Board` — users, forums, topics, threaded replies; validation,
+  soft deletes, locking and pinning; every change announced on PubSub.
+- `ElxrBB.Board.Store` — a persistence behaviour, with an ETS implementation
+  for development and test.
+- `ElxrBB.PubSub` — cluster-wide subscribe/broadcast on `:pg`.
+- `ElxrBB.Presence` — who's-online tracking, replicated per node and merged
+  across the cluster; entries clean themselves up when a process or a node
+  goes away.
+- `ElxrBB.Counters` — ETS-backed write-hot counters, batched to a sink.
+- 118 tests, including concurrency tests and multi-node cluster tests that
+  start real peer VMs.
 
-### Added
-- Initial Phoenix project setup
-- Pow authentication system
-- User management with username and bio
-- Docker configuration
-- Basic project structure
+See `ARCHITECTURE.md` for why the core is dependency-free and what is
+deliberately still missing (the Postgres store and the Phoenix layer).
 
-### Changed
-- Various debugging attempts and iterations
+## [2025-10] — Restart, documentation only
 
-### Notes
-- Original work preserved in `archive/initial-attempt` branch
-- 23 commits showing the development journey
-- Lessons learned about AI-assisted development
+The project was reset to a clean slate. The repository held a README and a
+changelog and no code; the tutorial described lessons the application had never
+implemented.
 
-## Project Restart (October 2025)
+## [2023-04-09] — Original project
 
-This project was restarted to:
-- Align codebase with tutorial lessons
-- Use modern Phoenix patterns
-- Provide clean, validated implementation
-- Maintain historical context in archive branch
+A Phoenix 1.7 skeleton with Pow authentication and `mix phx.gen.live` output
+for forums, topics and replies, developed alongside a ChatGPT-written tutorial.
+The generated code and the tutorial diverged early and never met again.
 
-The original work (2023) is preserved in the `archive/initial-attempt` branch for historical reference and learning purposes.
+Preserved on the `archive/initial-attempt`, `feat/auth-by-username` and
+`feat/forum-topic-reply` branches.

@@ -1,0 +1,42 @@
+defmodule ElxrBB.MixProject do
+  use Mix.Project
+
+  @version "0.1.0"
+
+  def project do
+    [
+      app: :elxrbb,
+      version: @version,
+      elixir: "~> 1.14",
+      elixirc_paths: elixirc_paths(Mix.env()),
+      start_permanent: Mix.env() == :prod,
+      deps: deps(),
+      aliases: aliases(),
+      name: "elxrBB",
+      docs: [main: "readme", extras: ["README.md", "ARCHITECTURE.md"]]
+    ]
+  end
+
+  def application do
+    [
+      mod: {ElxrBB.Application, []},
+      extra_applications: [:logger, :crypto]
+    ]
+  end
+
+  defp elixirc_paths(:test), do: ["lib", "test/support"]
+  defp elixirc_paths(_), do: ["lib"]
+
+  # The core is deliberately dependency-free: everything here is OTP.
+  # The web layer (Phoenix/LiveView) is a separate application that depends
+  # on this one -- see ARCHITECTURE.md.
+  defp deps do
+    []
+  end
+
+  defp aliases do
+    [
+      check: ["format --check-formatted", "compile --warnings-as-errors", "test"]
+    ]
+  end
+end
