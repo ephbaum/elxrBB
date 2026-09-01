@@ -17,6 +17,13 @@ defmodule ElxrBB.MixProject do
     ]
   end
 
+  # `mix check` runs the test suite, so the whole alias belongs in :test --
+  # which also means `compile --warnings-as-errors` covers test/support, not
+  # just lib.
+  def cli do
+    [preferred_envs: [check: :test]]
+  end
+
   def application do
     [
       mod: {ElxrBB.Application, []},
@@ -36,7 +43,13 @@ defmodule ElxrBB.MixProject do
 
   defp aliases do
     [
-      check: ["format --check-formatted", "compile --warnings-as-errors", "test"]
+      # Mirrors .github/workflows/ci.yml, so a green `mix check` locally means
+      # a green build.
+      check: [
+        "format --check-formatted",
+        "compile --warnings-as-errors",
+        "test --include distributed"
+      ]
     ]
   end
 end

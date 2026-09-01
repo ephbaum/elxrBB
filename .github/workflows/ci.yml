@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+# A branch push that is superseded by another push (or by opening a PR) does
+# not need to finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: format, compile, test
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # Versions come from .tool-versions so that CI, a contributor's machine
+      # and the tutorial's install instructions cannot drift apart.
+      # `version-type: strict` means the exact pinned versions, not "latest
+      # matching".
+      - name: Set up Elixir and OTP
+        uses: erlef/setup-beam@v1
+        with:
+          version-file: .tool-versions
+          version-type: strict
+
+      - name: Report toolchain
+        run: elixir --version
+
+      # There is no cache step and no `mix deps.get`: the core has no
+      # dependencies, so there is nothing to fetch and nothing to restore.
+      # See ARCHITECTURE.md for why that is a design decision rather than a
+      # temporary state.
+      - name: Check formatting
+        run: mix format --check-formatted
+
+      # Warnings-as-errors also gates Elixir's type checker (1.19+), which is
+      # what caught a shadowed built-in type and a test assertion that could
+      # never fail.
+      - name: Compile
+        run: mix compile --warnings-as-errors
+
+      # `--include distributed` runs the cluster tests, which start real peer
+      # VMs with :peer and assert on cross-node broadcast and presence. They
+      # are the tests that justify the word "distributed" anywhere in this
+      # repository, so CI runs them rather than leaving them opt-in.
+      - name: Test
+        run: mix test --include distributed
