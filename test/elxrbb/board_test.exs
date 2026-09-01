@@ -558,8 +558,20 @@ defmodule ElxrBB.BoardTest do
   describe "pubsub topics" do
     test "are distinct per record" do
       assert Board.forum_topic(1) != Board.forum_topic(2)
-      assert Board.forum_topic(1) != Board.topic_topic(1)
       refute PubSub.subscribed?(Board.topic_topic(1))
+    end
+
+    # The tuple tags are what stop a forum and a topic that happen to share an
+    # id from delivering each other's events. Asserting the two tuples differ
+    # would be a tautology -- the compiler's type checker says so, because they
+    # are disjoint types -- so subscribe to one and broadcast on the other.
+    test "a forum and a topic with the same id do not collide" do
+      id = System.unique_integer([:positive])
+      Board.subscribe_to_forum(id)
+
+      PubSub.broadcast(Board.topic_topic(id), {:post_created, :wrong_inbox})
+
+      refute_receive {:post_created, :wrong_inbox}, 50
     end
   end
 end

@@ -160,8 +160,7 @@ defmodule ElxrBB.Presence do
           state.presence
           |> State.list(topic)
           |> Map.get(key, [])
-          |> List.first()
-          |> Kernel.||(%{})
+          |> List.first(%{})
 
         meta = if is_function(meta, 1), do: meta.(current), else: meta
         {:reply, :ok, apply_local(state, {:put, topic, key, ref, meta})}

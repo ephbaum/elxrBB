@@ -71,12 +71,21 @@ defmodule ElxrBB.Board.Schema do
     end
   end
 
-  @doc "Trims binary values and converts string keys to atoms for known fields."
+  @doc """
+  Trims binary values and returns an atom-keyed map.
+
+  A form sends string keys, so those are converted -- but only to atoms that
+  already exist, and a key with no matching atom is dropped rather than carried
+  along as a binary. That keeps the atom table safe from anything the outside
+  world can send, and keeps the result a map with exactly one kind of key.
+  """
   @spec normalize(map()) :: map()
   def normalize(attrs) do
-    Map.new(attrs, fn
-      {key, value} when is_binary(key) -> {safe_atom(key), trim(value)}
-      {key, value} -> {key, trim(value)}
+    Enum.reduce(attrs, %{}, fn {key, value}, acc ->
+      case cast_key(key) do
+        {:ok, key} -> Map.put(acc, key, trim(value))
+        :error -> acc
+      end
     end)
   end
 
@@ -87,11 +96,12 @@ defmodule ElxrBB.Board.Schema do
   defp blank?(""), do: true
   defp blank?(_), do: false
 
-  # Only ever called with keys the caller wrote, and never on user-supplied
-  # keys from the outside world, so the atom table cannot be grown by input.
-  defp safe_atom(key) do
-    String.to_existing_atom(key)
+  defp cast_key(key) when is_atom(key), do: {:ok, key}
+
+  defp cast_key(key) when is_binary(key) do
+    {:ok, String.to_existing_atom(key)}
   rescue
-    ArgumentError -> key
+    # An unknown key is not an error: it is a field this record does not have.
+    ArgumentError -> :error
   end
 end

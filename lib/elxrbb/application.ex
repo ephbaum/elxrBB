@@ -18,19 +18,12 @@ defmodule ElxrBB.Application do
   def start(_type, _args) do
     children = [
       ElxrBB.PubSub,
-      store_child(),
+      ElxrBB.Board.Store.impl(),
       {ElxrBB.Counters, counter_opts()},
       ElxrBB.Presence
     ]
 
     Supervisor.start_link(children, strategy: :one_for_one, name: ElxrBB.Supervisor)
-  end
-
-  defp store_child do
-    case ElxrBB.Board.Store.impl() do
-      ElxrBB.Board.Store.ETS = store -> store
-      other -> other
-    end
   end
 
   defp counter_opts do

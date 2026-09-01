@@ -154,6 +154,19 @@ store.
 > for the reasons above; the network constraint decided the ordering, not the
 > design.
 
+## Toolchain
+
+Elixir 1.20.4 on Erlang/OTP 28.5.0.5, pinned in `.tool-versions`. `mix.exs`
+requires `~> 1.20` — what has actually been run, rather than a wider range
+nobody has tried. Elixir 1.20 needs OTP 27 or newer.
+
+The core was first written against Elixir 1.14 / OTP 25, which is what the
+sandbox had. Both are from 2022 and OTP 25 is outside the three-release
+security window, so the toolchain was rebuilt from source before any of this
+was worth publishing. The move cost two fixes: a `@type record` that shadowed a
+built-in, and a test assertion comparing disjoint tuple types, which could
+never have failed.
+
 ## Test strategy
 
 - **Pure logic is tested pure.** `Presence.State` and `Board.Slug` have no

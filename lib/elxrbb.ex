@@ -16,9 +16,12 @@ defmodule ElxrBB do
   See `ARCHITECTURE.md` for how the pieces fit and why.
   """
 
-  @doc "Returns the running version of the board."
-  @spec version() :: String.t()
+  @doc "Returns the running version of the board, or `nil` if it is not loaded."
+  @spec version() :: String.t() | nil
   def version do
-    Application.spec(:elxrbb, :vsn) |> to_string()
+    case Application.spec(:elxrbb, :vsn) do
+      nil -> nil
+      vsn -> List.to_string(vsn)
+    end
   end
 end

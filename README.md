@@ -9,6 +9,10 @@ $ mix test --include distributed
 1 doctest, 118 tests, 0 failures
 ```
 
+Built and tested on **Elixir 1.20.4 / Erlang/OTP 28.5.0.5** (see
+`.tool-versions`). `mix.exs` requires what has actually been run, not a wider
+range nobody has tried.
+
 ## Status
 
 **The core domain and runtime are built and tested. There is no web layer yet.**

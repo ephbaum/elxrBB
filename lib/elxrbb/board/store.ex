@@ -21,18 +21,18 @@ defmodule ElxrBB.Board.Store do
   alias ElxrBB.Board.{Forum, Post, Topic, User}
 
   @type kind :: :user | :forum | :topic | :post
-  @type record :: User.t() | Forum.t() | Topic.t() | Post.t()
+  @type entity :: User.t() | Forum.t() | Topic.t() | Post.t()
   @type id :: pos_integer()
 
   @doc "Returns the next unused id for `kind`."
   @callback next_id(kind()) :: id()
 
   @doc """
-  Stores `record`, assigning an id if it does not have one.
+  Stores `entity`, assigning an id if it does not have one.
 
   Returns `{:error, {:taken, field}}` when a uniqueness rule would be broken.
   """
-  @callback insert(kind(), record()) :: {:ok, record()} | {:error, {:taken, atom()}}
+  @callback insert(kind(), entity()) :: {:ok, entity()} | {:error, {:taken, atom()}}
 
   @doc """
   Applies `fun` to the stored record, serialised against other writers.
@@ -40,14 +40,14 @@ defmodule ElxrBB.Board.Store do
   The read-modify-write happens inside the store so two concurrent replies to
   the same topic cannot both read the old `last_post_at` and race each other.
   """
-  @callback update(kind(), id(), (record() -> record())) ::
-              {:ok, record()} | {:error, :not_found}
+  @callback update(kind(), id(), (entity() -> entity())) ::
+              {:ok, entity()} | {:error, :not_found}
 
   @doc "Fetches a record by id."
-  @callback fetch(kind(), id()) :: {:ok, record()} | :error
+  @callback fetch(kind(), id()) :: {:ok, entity()} | :error
 
   @doc "Fetches a record by the value of one field, e.g. `:username` or `:slug`."
-  @callback fetch_by(kind(), atom(), term()) :: {:ok, record()} | :error
+  @callback fetch_by(kind(), atom(), term()) :: {:ok, entity()} | :error
 
   @doc "Returns all forums, ordered by `:position` then `:id`."
   @callback list_forums() :: [Forum.t()]

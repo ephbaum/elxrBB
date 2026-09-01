@@ -22,6 +22,20 @@ dependencies.
 See `ARCHITECTURE.md` for why the core is dependency-free and what is
 deliberately still missing (the Postgres store and the Phoenix layer).
 
+### Changed — toolchain (2026-09)
+
+- Moved from Elixir 1.14 / OTP 25 (2022, outside OTP's security window) to
+  Elixir 1.20.4 / OTP 28.5.0.5. Pinned in `.tool-versions`; `mix.exs` now
+  requires `~> 1.20`.
+- Renamed `Store.record/0` to `Store.entity/0`; the old name shadowed a
+  built-in type.
+- Replaced a test that asserted `forum_topic(1) != topic_topic(1)`. Those are
+  disjoint tuple types, so it could never fail. It now subscribes to a forum
+  and broadcasts on a topic with the same id.
+- `Schema.normalize/1` drops unknown string keys instead of passing them
+  through as binaries, so it always returns an atom-keyed map.
+- Simplified the store child spec in the supervision tree.
+
 ## [2025-10] — Restart, documentation only
 
 The project was reset to a clean slate. The repository held a README and a
