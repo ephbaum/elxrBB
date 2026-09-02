@@ -42,6 +42,9 @@
       <li class="mr-auto font-semibold">
         <.link href={~p"/"}>elxrBB</.link>
       </li>
+      <li>
+        <.link href={~p"/forums"}>Forums</.link>
+      </li>
       <%= if @current_scope do %>
         <li class="font-medium" title={@current_scope.user.email}>
           {@current_scope.user.username}

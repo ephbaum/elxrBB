@@ -502,4 +502,17 @@ defmodule ElxrBBWeb.CoreComponents do
   def translate_errors(errors, field) when is_list(errors) do
     for {^field, {msg, opts}} <- errors, do: translate_error({msg, opts})
   end
+
+  @doc """
+  Formats a `DateTime` for display in the forum listings.
+
+  Timestamps are stored in UTC; rendering them in the viewer's zone is a
+  client-side concern we have not tackled yet, so be explicit about the zone
+  rather than silently showing UTC as if it were local time.
+  """
+  def format_datetime(nil), do: "never"
+
+  def format_datetime(%DateTime{} = datetime) do
+    Calendar.strftime(datetime, "%Y-%m-%d %H:%M UTC")
+  end
 end

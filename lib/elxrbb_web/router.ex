@@ -23,6 +23,33 @@ defmodule ElxrBBWeb.Router do
     get "/", PageController, :home
   end
 
+  # Posting requires an account.
+  scope "/", ElxrBBWeb do
+    pipe_through [:browser, :require_authenticated_user]
+
+    live_session :forums_authenticated,
+      on_mount: [{ElxrBBWeb.UserAuth, :require_authenticated}] do
+      live "/forums/new", ForumLive.Form, :new
+      live "/forums/:id/edit", ForumLive.Form, :edit
+      live "/forums/:forum_id/topics/new", TopicLive.Form, :new
+      live "/topics/:id/edit", TopicLive.Form, :edit
+      live "/replies/:id/edit", ReplyLive.Form, :edit
+    end
+  end
+
+  # Browsing the forums is public; the current scope is still mounted so the
+  # templates can offer edit and delete controls to a post's author.
+  scope "/", ElxrBBWeb do
+    pipe_through :browser
+
+    live_session :forums_public,
+      on_mount: [{ElxrBBWeb.UserAuth, :mount_current_scope}] do
+      live "/forums", ForumLive.Index, :index
+      live "/forums/:id", ForumLive.Show, :show
+      live "/topics/:id", TopicLive.Show, :show
+    end
+  end
+
   # Other scopes may use custom stacks.
   # scope "/api", ElxrBBWeb do
   #   pipe_through :api

@@ -39,7 +39,7 @@ defmodule ElxrBB.Accounts.User do
   defp validate_username(changeset, opts) do
     changeset =
       changeset
-      |> update_change(:username, &String.trim/1)
+      |> update_change(:username, &trim/1)
       |> validate_required([:username])
       |> validate_length(:username, min: 3, max: @username_max_length)
       |> validate_format(:username, @username_format,
@@ -189,4 +189,10 @@ defmodule ElxrBB.Accounts.User do
     Bcrypt.no_user_verify()
     false
   end
+
+  # `update_change/3` runs whenever the field is cast, including when it is
+  # cast to nil, so trimming has to tolerate that and let `validate_required`
+  # report the error.
+  defp trim(nil), do: nil
+  defp trim(value) when is_binary(value), do: String.trim(value)
 end
