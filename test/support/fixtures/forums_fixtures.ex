@@ -37,15 +37,30 @@ defmodule ElxrBB.ForumsFixtures do
   end
 
   @doc """
-  Generates a reply. Pass `:topic` and/or `:user` to control its associations.
+  Generates a reply. Pass `:topic`, `:user` and/or `:parent` to control its
+  associations; passing `:parent` nests the reply and implies its topic.
   """
   def reply_fixture(attrs \\ %{}) do
-    {topic, attrs} = Map.pop_lazy(Map.new(attrs), :topic, &topic_fixture/0)
+    attrs = Map.new(attrs)
+    {parent, attrs} = Map.pop(attrs, :parent)
+
+    {topic, attrs} =
+      case parent do
+        nil -> Map.pop_lazy(attrs, :topic, &topic_fixture/0)
+        %{topic_id: topic_id} -> {Forums.get_topic!(topic_id), Map.delete(attrs, :topic)}
+      end
+
     {user, attrs} = Map.pop_lazy(attrs, :user, &user_fixture/0)
 
     attrs = Enum.into(attrs, %{body: "some reply"})
 
-    {:ok, reply} = Forums.create_reply(topic, user, attrs)
+    {:ok, reply} = Forums.create_reply(topic, user, attrs, parent: parent)
     reply
+  end
+
+  @doc "Casts a vote and returns the updated post."
+  def vote_fixture(post, user, value \\ 1) do
+    {:ok, post} = Forums.vote(post, user, value)
+    post
   end
 end

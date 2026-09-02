@@ -95,7 +95,7 @@ defmodule ElxrBBWeb.CoreComponents do
       <.button phx-click="go" variant="primary">Send!</.button>
       <.button navigate={~p"/"}>Home</.button>
   """
-  attr :rest, :global, include: ~w(href navigate patch method download name value disabled)
+  attr :rest, :global, include: ~w(href navigate patch method download name value disabled type)
   attr :class, :any
   attr :variant, :string, values: ~w(primary)
   slot :inner_block, required: true
@@ -514,5 +514,62 @@ defmodule ElxrBBWeb.CoreComponents do
 
   def format_datetime(%DateTime{} = datetime) do
     Calendar.strftime(datetime, "%Y-%m-%d %H:%M UTC")
+  end
+
+  @doc """
+  Up/down vote control for a topic or reply.
+
+  Renders as a group with the current score between the arrows. The buttons
+  push `vote` with the post's kind, id and direction; a reader who is not
+  signed in gets the score without the controls.
+  """
+  attr :post, :map, required: true, doc: "a %Topic{} or %Reply{} carrying :score and :user_vote"
+  attr :kind, :atom, required: true, values: [:topic, :reply]
+  attr :interactive, :boolean, default: true
+  attr :class, :string, default: nil
+
+  def vote_buttons(assigns) do
+    ~H"""
+    <div class={["flex items-center gap-1", @class]}>
+      <button
+        :if={@interactive}
+        type="button"
+        phx-click="vote"
+        phx-value-kind={@kind}
+        phx-value-id={@post.id}
+        phx-value-value="1"
+        class={["btn btn-ghost btn-xs", @post.user_vote == 1 && "text-success"]}
+        aria-pressed={to_string(@post.user_vote == 1)}
+        aria-label="Upvote"
+      >
+        <.icon name="hero-chevron-up" class="size-4" />
+      </button>
+
+      <span
+        class={[
+          "min-w-6 text-center text-sm font-semibold tabular-nums",
+          @post.score > 0 && "text-success",
+          @post.score < 0 && "text-error"
+        ]}
+        aria-label={"Score #{@post.score}"}
+      >
+        {@post.score}
+      </span>
+
+      <button
+        :if={@interactive}
+        type="button"
+        phx-click="vote"
+        phx-value-kind={@kind}
+        phx-value-id={@post.id}
+        phx-value-value="-1"
+        class={["btn btn-ghost btn-xs", @post.user_vote == -1 && "text-error"]}
+        aria-pressed={to_string(@post.user_vote == -1)}
+        aria-label="Downvote"
+      >
+        <.icon name="hero-chevron-down" class="size-4" />
+      </button>
+    </div>
+    """
   end
 end

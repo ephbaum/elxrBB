@@ -3,7 +3,7 @@ defmodule ElxrBB.Forums.Topic do
   import Ecto.Changeset
 
   alias ElxrBB.Accounts.User
-  alias ElxrBB.Forums.{Forum, Reply}
+  alias ElxrBB.Forums.{Forum, Reply, Vote}
 
   @type t :: %__MODULE__{}
 
@@ -14,10 +14,13 @@ defmodule ElxrBB.Forums.Topic do
     # Populated by the list queries in ElxrBB.Forums; not database columns.
     field :replies_count, :integer, virtual: true
     field :last_posted_at, :utc_datetime, virtual: true
+    field :score, :integer, virtual: true, default: 0
+    field :user_vote, :integer, virtual: true
 
     belongs_to :forum, Forum
     belongs_to :user, User
     has_many :replies, Reply
+    has_many :votes, Vote
 
     timestamps(type: :utc_datetime)
   end

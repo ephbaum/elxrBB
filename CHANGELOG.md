@@ -4,6 +4,24 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+### Lesson 4 — Threaded replies, sub-topics and voting
+
+- Replies nest: a self-referencing `parent_id` plus a denormalized `depth`,
+  capped at 5 levels by check constraints in the database as well as in the
+  changeset. Deleting a reply deletes its subtree, which PostgreSQL handles
+  through the self-reference.
+- `Forums.list_reply_tree/3` returns a topic's replies as a tree with each
+  reply's score, the reader's own vote, and a descendant count — two queries
+  regardless of depth. Siblings can be ordered oldest, newest or top rated.
+- Voting on topics and replies: one `votes` table with a check constraint
+  enforcing exactly one target and partial unique indexes giving each user one
+  vote per post. Casting the same vote twice takes it back.
+- Topic listings carry scores and can be sorted by them.
+- A `<.vote_buttons>` component, recursive thread rendering, and inline reply
+  forms that open under the reply being answered.
+- Vote and reply events verify that the id the client sent belongs to the topic
+  the LiveView is showing.
+
 ### Lesson 3 — Forums, topics and replies
 
 - `ElxrBB.Forums` context: forums, topics and replies, with public reads and

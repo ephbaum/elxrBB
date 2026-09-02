@@ -31,16 +31,43 @@ defmodule ElxrBBWeb.ForumLive.Show do
         Nothing has been posted here yet.
       </div>
 
+      <div class="flex justify-end">
+        <form
+          :if={@topics != []}
+          id="topic-sort-form"
+          phx-change="sort"
+          class="flex items-center gap-2"
+        >
+          <label for="topic-order" class="text-sm text-base-content/70">Sort</label>
+          <select id="topic-order" name="order" class="select select-sm select-bordered">
+            <option value="activity" selected={@order == :activity}>Recent activity</option>
+            <option value="score" selected={@order == :score}>Top rated</option>
+          </select>
+        </form>
+      </div>
+
       <ul class="divide-y divide-base-300">
         <li :for={topic <- @topics} class="py-4">
           <div class="flex items-baseline justify-between gap-4">
-            <div>
-              <.link navigate={~p"/topics/#{topic}"} class="text-lg font-semibold link link-hover">
-                {topic.title}
-              </.link>
-              <p class="text-sm text-base-content/70">
-                started by {topic.user.username} · last post {format_datetime(topic.last_posted_at)}
-              </p>
+            <div class="flex items-baseline gap-3">
+              <span
+                class={[
+                  "min-w-8 text-right text-sm font-semibold tabular-nums",
+                  topic.score > 0 && "text-success",
+                  topic.score < 0 && "text-error"
+                ]}
+                aria-label={"Score #{topic.score}"}
+              >
+                {topic.score}
+              </span>
+              <div>
+                <.link navigate={~p"/topics/#{topic}"} class="text-lg font-semibold link link-hover">
+                  {topic.title}
+                </.link>
+                <p class="text-sm text-base-content/70">
+                  started by {topic.user.username} · last post {format_datetime(topic.last_posted_at)}
+                </p>
+              </div>
             </div>
             <span class="badge badge-ghost shrink-0">{reply_count(topic.replies_count)}</span>
           </div>
@@ -58,7 +85,30 @@ defmodule ElxrBBWeb.ForumLive.Show do
      socket
      |> assign(:page_title, forum.name)
      |> assign(:forum, forum)
-     |> assign(:topics, Forums.list_topics(forum))}
+     |> assign(:order, :activity)
+     |> load_topics()}
+  end
+
+  @impl true
+  def handle_event("sort", %{"order" => order}, socket) when order in ~w(activity score) do
+    {:noreply,
+     socket
+     |> assign(:order, String.to_existing_atom(order))
+     |> load_topics()}
+  end
+
+  def handle_event("sort", _params, socket), do: {:noreply, socket}
+
+  defp load_topics(socket) do
+    %{forum: forum, order: order} = socket.assigns
+
+    user =
+      case socket.assigns.current_scope do
+        %{user: user} -> user
+        _ -> nil
+      end
+
+    assign(socket, :topics, Forums.list_topics(forum, order_by: order, as: user))
   end
 
   defp reply_count(1), do: "1 reply"
