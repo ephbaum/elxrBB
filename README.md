@@ -1,79 +1,65 @@
-# ElxrBB - A Phoenix Forum Application
+# elxrBB
 
-## About This Project
+A forum application built with Elixir, Phoenix and LiveView — and the reference
+implementation for the [elxrBB tutorial series](https://github.com/ephbaum/elxrBB-tutorial).
 
-This is a learning project to build a forum application using Elixir and Phoenix, documented through a comprehensive tutorial. The goal is to create a modern, real-time forum with features like user authentication, threaded discussions, voting, and more.
+## Stack
 
-## Project Restart (October 2025)
+| Layer | Choice |
+|---|---|
+| Language | Elixir 1.20 (OTP 28) |
+| Framework | Phoenix 1.8 (LiveView 1.1) |
+| Database | PostgreSQL 16 via Ecto |
+| Auth | `mix phx.gen.auth` (scopes, magic links, sudo mode) |
+| Styling | Tailwind CSS 4 + daisyUI, built with the standalone binaries |
+| Assets | esbuild (no Node.js required) |
 
-This project was restarted with a clean slate to align the codebase with modern Phoenix patterns and the tutorial lessons. The original development work (2023) is preserved in the `archive/initial-attempt` branch.
+## Getting started
 
-### Why the Restart?
+Prerequisites: Elixir 1.15+/OTP 26+ (1.20/28 recommended) and a running PostgreSQL.
 
-The original project had several issues:
-- Tutorial lessons didn't match the actual implementation
-- Outdated Phoenix patterns and syntax
-- Missing core forum functionality
-- Inconsistent code structure
+```bash
+mix setup          # deps, database, seeds, assets
+mix phx.server     # or: iex -S mix phx.server
+```
 
-This fresh start allows us to:
-- Follow the tutorial lessons step-by-step
-- Use modern Phoenix patterns (LiveView, HEEx, etc.)
-- Validate each lesson as we build
-- Maintain clean, consistent code
+Then visit <http://localhost:4000>. Outbound mail in dev is captured by Swoosh —
+read confirmation and magic-link emails at <http://localhost:4000/dev/mailbox>.
 
-## Current Status
+```bash
+mix test           # test suite
+mix precommit      # compile with warnings-as-errors, format, test
+```
 
-- **Lesson 1**: Environment Setup - Not started
-- **Lesson 2**: User Authentication - Not started  
-- **Lesson 3**: Forum Functionality - Not started
-- **Lessons 4+**: Advanced Features - Planned
+Database configuration lives in `config/dev.exs` and defaults to
+`postgres:postgres@localhost/elxrbb_dev`.
 
-## Tutorial
+## Project layout
 
-Follow along with the complete tutorial at: 
-https://github.com/ephbaum/elxrBB-tutorial
+```
+lib/
+├── elxrbb/            # contexts — business logic (Accounts, Forums, …)
+├── elxrbb_web/        # router, controllers, LiveViews, components
+└── elxrbb.ex
+priv/repo/migrations/  # Ecto migrations
+test/                  # ExUnit tests
+```
 
-The tutorial provides step-by-step instructions for building this application from scratch.
+## Project history
 
-## Getting Started
+This project was restarted in October 2025 to align the codebase with the
+tutorial and with modern Phoenix patterns. The original 2023 attempt — including
+its Pow-based authentication and Docker setup — is preserved on the
+`archive/initial-attempt` branch, and the original lessons are archived in the
+tutorial repo under `docs/archive/original-lessons/`.
 
-Once we begin implementing the lessons, you'll be able to:
-
-1. Clone this repository
-2. Follow the tutorial lessons
-3. Build the application step-by-step
-4. Learn modern Phoenix development patterns
-
-## Historical Context
-
-The original attempt at this project is preserved in the `archive/initial-attempt` branch. It represents valuable learning about working with AI assistance and the challenges of maintaining tutorial/code alignment.
-
-The original work includes:
-- 23 commits showing the development journey
-- Pow authentication implementation
-- Docker configuration
-- Various debugging attempts and lessons learned
-
-## Technology Stack
-
-- **Elixir** - Functional programming language
-- **Phoenix** - Web framework for Elixir
-- **LiveView** - Real-time, interactive web interfaces
-- **PostgreSQL** - Database
-- **Tailwind CSS** - Styling
-- **Pow** - Authentication library
-
-## License
-
-This project is licensed under the GPL-3.0 License - see the [LICENSE](LICENSE) file for details.
-
-## Contributing
-
-This is a learning project, but contributions are welcome! Please see the tutorial repository for the most up-to-date development guidelines.
+See [CHANGELOG.md](CHANGELOG.md) for the running log.
 
 ## Links
 
-- **Application Repository**: https://github.com/ephbaum/elxrBB
-- **Tutorial Repository**: https://github.com/ephbaum/elxrBB-tutorial
-- **Original Work**: See `archive/initial-attempt` branch
+- Tutorial: <https://github.com/ephbaum/elxrBB-tutorial>
+- Application: <https://github.com/ephbaum/elxrBB>
+
+## License
+
+GPL-3.0-or-later. See [LICENSE](LICENSE).
