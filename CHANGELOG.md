@@ -20,9 +20,7 @@ All notable changes to this project are documented in this file.
 ### Lesson 2 — User accounts
 
 - Authentication generated with `mix phx.gen.auth Accounts User users --live`:
-  scopes, magic-link login, email confirmation, sudo mode. Replaces the
-  planned Pow integration, which has had no release since January 2025 and
-  predates the Phoenix 1.8 conventions.
+  scopes, magic-link login, email confirmation, sudo mode.
 - `users.username` and `users.bio`, with case-insensitive uniqueness via a
   unique index on `lower(username)`.
 - `ElxrBB.Accounts.Username` generates `GerundAnimal` display names
@@ -40,8 +38,7 @@ All notable changes to this project are documented in this file.
 ### Housekeeping
 
 - README rewritten for the actual stack and the `mix setup` workflow.
-- The README no longer links a LICENSE file; the repository does not have one
-  yet, and the tutorial's CC BY-SA 4.0 text is not appropriate for code.
+- Added the GPL-3.0 LICENSE file the README has always referred to.
 
 ## [2023-04-09] — Original project
 
