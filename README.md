@@ -62,4 +62,6 @@ See [CHANGELOG.md](CHANGELOG.md) for the running log.
 
 ## License
 
-GPL-3.0. See [LICENSE](LICENSE).
+Declared GPL-3.0 (see the project README history). The `LICENSE` file has not
+been added to this repository yet — the tutorial repo carries CC BY-SA 4.0 for
+its prose, which is not the right license for this code.
