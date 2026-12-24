@@ -10,23 +10,23 @@ produces exactly that commit.
 
 ## Where it stands
 
-Lessons 1 to 9 are done. You can browse the forum, and it updates while you watch.
-Visitors cannot write yet, so users, topics and replies are made from `iex`. There is
-no database.
+Lessons 1 to 10 are done. You can browse the forum, and it updates while you watch.
+Visitors cannot write yet, so users, topics and replies are made from `iex`.
 
-- The rules are plain functions. One supervised process makes the changes, and an
-  ETS table holds the records. The board survives a crash of that process, but not a
-  restart of the application.
-- Each change is announced as an event, on every connected node.
+- PostgreSQL holds the board. Its constraints, transactions and row locks keep the
+  data right when many people write at once.
+- Each change is announced as an event, on every connected node, after it is saved.
 - Each open page is a process that listens for events and counts as someone online.
 - Post counts are always right. View counts are saved in batches.
 
 ## Run it
 
-You need the Elixir and Erlang versions in `.tool-versions`.
+You need the Elixir and Erlang versions in `.tool-versions`, and PostgreSQL on
+`localhost` with the user `postgres` and the password `postgres`. If yours is
+different, change `config/dev.exs` and `config/test.exs`.
 
 ```console
-$ mix deps.get
+$ mix setup     # libraries, database and a few posts
 $ mix check     # formatting, compiler warnings and all tests, including two nodes
 $ iex -S mix phx.server
 ```
@@ -34,16 +34,12 @@ $ iex -S mix phx.server
 Open <http://localhost:4000>, then try this in `iex`:
 
 ```elixir
-alias ElxrBB.Board.Server
+alias ElxrBB.Board
 
-# :board is the name of the board that the application starts.
-{:ok, ada} = Server.create_user(:board, %{username: "ada"})
-{:ok, forum} = Server.create_forum(:board, %{name: "Elixir & OTP"})
-
-{:ok, topic} =
-  Server.create_topic(:board, forum.id, ada.id, %{title: "Hello", body: "First post"})
-
-Server.list_posts(:board, topic.id)
+{:ok, eve} = Board.create_user(%{username: "eve"})
+[forum | _] = Board.list_forums()
+{:ok, topic} = Board.create_topic(forum.id, eve.id, %{title: "Hello", body: "First post"})
+Board.create_post(topic.id, eve.id, %{body: "And a reply"})
 ```
 
 ## History

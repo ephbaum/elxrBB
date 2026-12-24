@@ -3,8 +3,8 @@ defmodule ElxrBBWeb.TopicLive do
 
   use ElxrBBWeb, :live_view
 
-  alias ElxrBB.Board.{Server, Thread, Views}
-  alias ElxrBB.Events
+  alias ElxrBB.{Board, Events}
+  alias ElxrBB.Board.{Thread, Views}
   alias ElxrBBWeb.{NotFoundError, Online, Param}
 
   @impl true
@@ -12,7 +12,7 @@ defmodule ElxrBBWeb.TopicLive do
     id = Param.id!(param)
     if connected?(socket), do: Events.subscribe(:board, {:topic, id})
 
-    case Server.fetch_topic(:board, id) do
+    case Board.fetch_topic(id) do
       {:ok, topic} ->
         if connected?(socket), do: Views.add(id)
 
@@ -35,7 +35,7 @@ defmodule ElxrBBWeb.TopicLive do
   end
 
   defp load(socket) do
-    posts = Server.list_posts(:board, socket.assigns.topic.id)
+    posts = Board.list_posts(socket.assigns.topic.id)
     assign(socket, threads: Thread.build(posts))
   end
 

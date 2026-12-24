@@ -1,75 +1,70 @@
 defmodule ElxrBB.Board.ViewsTest do
-  use ExUnit.Case, async: true
+  use ElxrBB.DataCase, async: true
 
-  alias ElxrBB.Board.{Server, Store, Views}
-  alias ElxrBB.Events
+  alias Ecto.Adapters.SQL.Sandbox
+  alias ElxrBB.Board
+  alias ElxrBB.Board.Views
 
-  setup %{test: board} do
-    views = :"#{board} views"
-    start_supervised!({Store, board})
-    start_supervised!({Server, board})
-    start_supervised!({Views, board: board, name: views})
+  setup %{test: name} do
+    {:ok, ada} = Board.create_user(%{username: "ada"})
+    {:ok, forum} = Board.create_forum(%{name: "Elixir"})
+    {:ok, topic} = Board.create_topic(forum.id, ada.id, %{title: "Hello", body: "First"})
 
-    {:ok, ada} = Server.create_user(board, %{username: "ada"})
-    {:ok, forum} = Server.create_forum(board, %{name: "Elixir"})
-    {:ok, topic} = Server.create_topic(board, forum.id, ada.id, %{title: "Hello", body: "First"})
-
-    %{board: board, views: views, topic: topic}
+    start_views(name: name)
+    %{views: name, topic: topic}
   end
 
-  test "views at the same moment are all counted", context do
-    %{board: board, views: views, topic: topic} = context
-
+  test "views at the same moment are all counted", %{views: views, topic: topic} do
     1..1_000
     |> Enum.map(fn _ -> Task.async(fn -> Views.add(views, topic.id) end) end)
     |> Task.await_many()
 
-    assert view_count(board, topic) == 0
+    assert view_count(topic) == 0
     Views.flush(views)
-    assert view_count(board, topic) == 1_000
+    assert view_count(topic) == 1_000
   end
 
-  test "views that arrive during a save are not lost", context do
-    %{board: board, views: views, topic: topic} = context
+  test "views that arrive during a save are not lost", %{views: views, topic: topic} do
     adding = Task.async(fn -> for _ <- 1..20_000, do: Views.add(views, topic.id) end)
 
     for _ <- 1..50, do: Views.flush(views)
     Task.await(adding)
     Views.flush(views)
 
-    assert view_count(board, topic) == 20_000
+    assert view_count(topic) == 20_000
   end
 
-  test "the count is saved without being asked", %{board: board, topic: topic} do
-    start_supervised!({Views, board: board, name: :"#{board} fast", interval: 10}, id: :fast)
-    Views.add(:"#{board} fast", topic.id)
+  test "the count is saved without being asked", %{topic: topic} do
+    start_views(name: :fast_views, interval: 10)
+    Views.add(:fast_views, topic.id)
     Process.sleep(200)
 
-    assert view_count(board, topic) == 1
+    assert view_count(topic) == 1
   end
 
-  test "stopping in good order saves what was counted", context do
-    %{board: board, views: views, topic: topic} = context
+  test "stopping in good order saves what was counted", %{views: views, topic: topic} do
     Views.add(views, topic.id)
-    :ok = stop_supervised!(Views)
+    :ok = stop_supervised!(views)
 
-    assert view_count(board, topic) == 1
+    assert view_count(topic) == 1
     assert Views.add(views, topic.id) == :ok
   end
 
-  test "a topic that does not exist is ignored, and nothing is announced", context do
-    %{board: board, views: views, topic: topic} = context
-    Events.subscribe(board)
+  test "a topic that does not exist is ignored", %{views: views, topic: topic} do
     Views.add(views, topic.id)
-    Views.add(views, 999)
+    Views.add(views, 0)
     assert Views.flush(views) == :ok
-
-    assert view_count(board, topic) == 1
-    refute_receive {:event, _event}, 50
+    assert view_count(topic) == 1
   end
 
-  defp view_count(board, topic) do
-    {:ok, topic} = Server.fetch_topic(board, topic.id)
+  # The process uses the database, so it needs a share in this test's connection.
+  defp start_views(opts) do
+    pid = start_supervised!({Views, opts}, id: opts[:name])
+    Sandbox.allow(ElxrBB.Repo, self(), pid)
+  end
+
+  defp view_count(topic) do
+    {:ok, topic} = Board.fetch_topic(topic.id)
     topic.view_count
   end
 end

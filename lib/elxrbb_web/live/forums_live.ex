@@ -3,20 +3,20 @@ defmodule ElxrBBWeb.ForumsLive do
 
   use ElxrBBWeb, :live_view
 
-  alias ElxrBB.Board.{Recent, Server}
-  alias ElxrBB.Events
+  alias ElxrBB.{Board, Events}
+  alias ElxrBB.Board.Recent
 
   @impl true
   def mount(_params, _session, socket) do
     if connected?(socket), do: Events.subscribe(:board)
 
-    {:ok, assign(socket, forums: Server.list_forums(:board), recent: Recent.list())}
+    {:ok, assign(socket, forums: Board.list_forums(), recent: Recent.list())}
   end
 
   @impl true
   def handle_info({:event, event}, socket) do
     recent = Enum.take(Enum.uniq([event | socket.assigns.recent]), 20)
-    {:noreply, assign(socket, forums: Server.list_forums(:board), recent: recent)}
+    {:noreply, assign(socket, forums: Board.list_forums(), recent: recent)}
   end
 
   @impl true

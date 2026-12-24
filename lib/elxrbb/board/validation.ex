@@ -1,77 +1,39 @@
 defmodule ElxrBB.Board.Validation do
   @moduledoc """
   The checks that the board's records share.
-
-  Each check returns a list of `{field, message}` pairs, and an empty list means
-  the value passed. Lists join with `++`, so a record collects every problem at
-  once instead of stopping at the first.
   """
 
-  @type errors :: [{atom(), String.t()}]
+  import Ecto.Changeset
+
+  alias ElxrBB.Board.Slug
 
   @doc """
-  Keeps only `fields` from `attrs`, trimming any text.
+  Trims the text in `fields`, and checks that PostgreSQL can store it.
 
-  Keys may be atoms or strings, because a web form sends strings. Anything not
-  listed in `fields` is dropped.
-
-      iex> ElxrBB.Board.Validation.take(%{"name" => " Elixir ", "id" => 7}, [:name])
-      %{name: "Elixir"}
+  A browser can send bytes that are not valid text, and the character with the
+  number zero, which PostgreSQL does not accept.
   """
-  @spec take(map(), [atom()]) :: map()
-  def take(attrs, fields) do
-    for field <- fields, {:ok, value} <- [fetch(attrs, field)], into: %{} do
-      {field, trim(value)}
-    end
+  @spec clean_text(Ecto.Changeset.t(), [atom()]) :: Ecto.Changeset.t()
+  def clean_text(changeset, fields) do
+    Enum.reduce(fields, changeset, fn field, changeset ->
+      changeset
+      |> validate_change(field, fn _field, value ->
+        if String.valid?(value) and not String.contains?(value, <<0>>),
+          do: [],
+          else: [{field, "must be text"}]
+      end)
+      |> update_change(field, &trim/1)
+    end)
   end
 
-  @doc "Checks that `field` has a value."
-  @spec required(map(), atom()) :: errors()
-  def required(attrs, field) do
-    if blank?(attrs[field]), do: [{field, "is required"}], else: []
+  @doc "Sets `:slug` from the text in `field`, if everything is valid so far."
+  @spec put_slug(Ecto.Changeset.t(), atom()) :: Ecto.Changeset.t()
+  def put_slug(%{valid?: true} = changeset, field) do
+    put_change(changeset, :slug, changeset |> get_field(field) |> Slug.slugify())
   end
 
-  @doc "Checks that `field` is text whose length falls in `range`. Skips blanks."
-  @spec length(map(), atom(), Range.t()) :: errors()
-  def length(attrs, field, min..max//1) do
-    value = attrs[field]
+  def put_slug(changeset, _field), do: changeset
 
-    cond do
-      blank?(value) -> []
-      not text?(value) -> [{field, "must be text"}]
-      String.length(value) < min -> [{field, "must be at least #{min} characters"}]
-      String.length(value) > max -> [{field, "must be at most #{max} characters"}]
-      true -> []
-    end
-  end
-
-  @doc "Checks that text in `field` matches `regex`. Skips blanks."
-  @spec format(map(), atom(), Regex.t(), String.t()) :: errors()
-  def format(attrs, field, regex, message) do
-    value = attrs[field]
-
-    if is_binary(value) and value != "" and not Regex.match?(regex, value) do
-      [{field, message}]
-    else
-      []
-    end
-  end
-
-  @doc "Turns a list of errors into a result: `attrs` if the list is empty."
-  @spec check(errors(), map()) :: {:ok, map()} | {:error, errors()}
-  def check([], attrs), do: {:ok, attrs}
-  def check(errors, _attrs), do: {:error, errors}
-
-  defp fetch(attrs, field) do
-    with :error <- Map.fetch(attrs, field) do
-      Map.fetch(attrs, Atom.to_string(field))
-    end
-  end
-
-  defp trim(value) when is_binary(value), do: String.trim(value)
-  defp trim(value), do: value
-
-  defp blank?(value), do: value in [nil, ""]
-
-  defp text?(value), do: is_binary(value) and String.valid?(value)
+  defp trim(nil), do: nil
+  defp trim(value), do: String.trim(value)
 end

@@ -5,6 +5,7 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
+- Lesson 10: the board in PostgreSQL, shared by every node
 - Lesson 9: live web pages for forums and topics, with Phoenix LiveView
 - Lesson 8: exact post counts, and view counts that are saved in batches
 - Lesson 7: who is online, across every connected node
@@ -17,6 +18,7 @@ All notable changes to this project will be documented in this file.
 - The GPL-3.0 license text, which the README had always referred to
 
 ### Changed
+- PostgreSQL replaced the board server and its ETS table, which lesson 10 removes
 - Restarted from plain Elixir and OTP, with Phoenix to follow in lesson 9
 
 ### Fixed

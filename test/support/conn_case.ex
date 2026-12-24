@@ -14,7 +14,8 @@ defmodule ElxrBBWeb.ConnCase do
     end
   end
 
-  setup do
+  setup tags do
+    ElxrBB.DataCase.start_sandbox(tags)
     %{conn: Phoenix.ConnTest.build_conn()}
   end
 end

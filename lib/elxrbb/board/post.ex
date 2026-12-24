@@ -7,63 +7,52 @@ defmodule ElxrBB.Board.Post do
   it still have a place.
   """
 
-  alias ElxrBB.Board.Validation
+  use Ecto.Schema
 
-  @enforce_keys [:body]
-  defstruct [
-    :id,
-    :topic_id,
-    :user_id,
-    :parent_id,
-    :body,
-    :inserted_at,
-    :edited_at,
-    :deleted_at
-  ]
+  import Ecto.Changeset
+  import ElxrBB.Board.Validation
 
-  @type t :: %__MODULE__{
-          id: pos_integer() | nil,
-          topic_id: pos_integer() | nil,
-          user_id: pos_integer() | nil,
-          parent_id: pos_integer() | nil,
-          body: String.t() | nil,
-          inserted_at: DateTime.t() | nil,
-          edited_at: DateTime.t() | nil,
-          deleted_at: DateTime.t() | nil
-        }
+  @type t :: %__MODULE__{}
 
-  @doc "Validates `attrs` and builds a post."
-  @spec new(map()) :: {:ok, t()} | {:error, Validation.errors()}
-  def new(attrs) do
-    with {:ok, attrs} <- validate(attrs, [:body, :parent_id]) do
-      {:ok, struct!(__MODULE__, attrs)}
-    end
+  schema "posts" do
+    belongs_to :topic, ElxrBB.Board.Topic
+    belongs_to :user, ElxrBB.Board.User
+    belongs_to :parent, __MODULE__
+    field :body, :string
+    field :edited_at, :utc_datetime_usec
+    field :deleted_at, :utc_datetime_usec
+    timestamps(type: :utc_datetime_usec, updated_at: false)
   end
 
-  @doc "Validates `attrs` and changes the body. Nothing else can be edited."
-  @spec edit(t(), map()) :: {:ok, t()} | {:error, Validation.errors()}
+  @doc "Checks `attrs` for a new post."
+  @spec changeset(t(), map()) :: Ecto.Changeset.t()
+  def changeset(post, attrs) do
+    post
+    |> cast(attrs, [:parent_id])
+    |> put_body(attrs)
+    |> foreign_key_constraint(:parent_id, message: "is not a post in this topic")
+  end
+
+  @doc "Checks `attrs` for a change to the body. Nothing else can be edited."
+  @spec edit(t(), map()) :: Ecto.Changeset.t()
   def edit(post, attrs) do
-    with {:ok, attrs} <- validate(attrs, [:body]) do
-      {:ok, %{post | body: attrs.body, edited_at: DateTime.utc_now()}}
-    end
+    post |> put_body(attrs) |> put_change(:edited_at, DateTime.utc_now())
   end
 
   @doc "Marks the post as deleted. The text is kept, for moderators."
-  @spec delete(t()) :: t()
-  def delete(post), do: %{post | deleted_at: DateTime.utc_now()}
+  @spec delete(t()) :: Ecto.Changeset.t()
+  def delete(post), do: change(post, deleted_at: DateTime.utc_now())
 
   @doc "Returns the post as readers may see it: a deleted one has no text."
   @spec redact(t()) :: t()
   def redact(%__MODULE__{deleted_at: nil} = post), do: post
   def redact(post), do: %{post | body: nil}
 
-  defp validate(attrs, fields) do
-    attrs = Validation.take(attrs, fields)
-
-    errors =
-      Validation.required(attrs, :body) ++
-        Validation.length(attrs, :body, 1..20_000)
-
-    Validation.check(errors, attrs)
+  defp put_body(post, attrs) do
+    post
+    |> cast(attrs, [:body])
+    |> clean_text([:body])
+    |> validate_required([:body])
+    |> validate_length(:body, max: 20_000)
   end
 end

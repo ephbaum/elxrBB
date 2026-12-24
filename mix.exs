@@ -34,6 +34,8 @@ defmodule ElxrBB.MixProject do
 
   defp aliases do
     [
+      setup: ["deps.get", "ecto.create", "ecto.migrate", "run priv/repo/seeds.exs"],
+      test: ["ecto.create --quiet", "ecto.migrate --quiet", "test"],
       check: [
         "format --check-formatted",
         "compile --warnings-as-errors",
@@ -48,6 +50,8 @@ defmodule ElxrBB.MixProject do
       {:phoenix, "~> 1.8"},
       {:phoenix_live_view, "~> 1.2"},
       {:bandit, "~> 1.5"},
+      {:ecto_sql, "~> 3.13"},
+      {:postgrex, "~> 0.20"},
       {:lazy_html, "~> 0.1", only: :test}
     ]
   end

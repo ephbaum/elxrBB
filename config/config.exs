@@ -1,5 +1,7 @@
 import Config
 
+config :elxrbb, ecto_repos: [ElxrBB.Repo]
+
 config :elxrbb, ElxrBBWeb.Endpoint,
   adapter: Bandit.PhoenixAdapter,
   url: [host: "localhost"],

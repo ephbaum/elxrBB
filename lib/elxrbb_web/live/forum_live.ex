@@ -3,8 +3,7 @@ defmodule ElxrBBWeb.ForumLive do
 
   use ElxrBBWeb, :live_view
 
-  alias ElxrBB.Board.Server
-  alias ElxrBB.Events
+  alias ElxrBB.{Board, Events}
   alias ElxrBBWeb.{NotFoundError, Param}
 
   @impl true
@@ -12,7 +11,7 @@ defmodule ElxrBBWeb.ForumLive do
     id = Param.id!(param)
     if connected?(socket), do: Events.subscribe(:board, {:forum, id})
 
-    case Server.fetch_forum(:board, id) do
+    case Board.fetch_forum(id) do
       {:ok, forum} -> {:ok, socket |> assign(forum: forum, page_title: forum.name) |> load()}
       {:error, _reason} -> raise NotFoundError
     end
@@ -22,7 +21,7 @@ defmodule ElxrBBWeb.ForumLive do
   def handle_info({:event, _event}, socket), do: {:noreply, load(socket)}
 
   defp load(socket) do
-    assign(socket, topics: Server.list_topics(:board, socket.assigns.forum.id))
+    assign(socket, topics: Board.list_topics(socket.assigns.forum.id))
   end
 
   @impl true
@@ -36,7 +35,7 @@ defmodule ElxrBBWeb.ForumLive do
         <li :for={topic <- @topics} id={"topic-#{topic.id}"}>
           <h2><.link navigate={~p"/topics/#{topic}"}>{topic.title}</.link></h2>
           <p class="meta">
-            by {username(topic.user_id)}
+            by {topic.user.username}
           </p>
           <p class="meta">
             {count(topic.post_count, "post")} · {count(topic.view_count, "view")}

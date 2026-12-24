@@ -1,8 +1,9 @@
 defmodule ElxrBB.ClusterTest do
   use ExUnit.Case
 
-  alias ElxrBB.Board.{Event, Server}
-  alias ElxrBB.{Events, Presence}
+  alias Ecto.Adapters.SQL.Sandbox
+  alias ElxrBB.{Board, Events, Presence, Repo}
+  alias ElxrBB.Board.Event
 
   @moduletag :cluster
 
@@ -21,19 +22,24 @@ defmodule ElxrBB.ClusterTest do
     :ok = :erpc.call(node, :code, :add_paths, [:code.get_path()])
     config = for app <- [:phoenix, :elxrbb], do: {app, Application.get_all_env(app)}
     :ok = :erpc.call(node, Application, :put_all_env, [config])
+
+    # The second node saves for real, as a server would, and not in the sandbox.
+    repo = :elxrbb |> Application.fetch_env!(Repo) |> Keyword.delete(:pool)
+    :ok = :erpc.call(node, Application, :put_env, [:elxrbb, Repo, repo])
     {:ok, _apps} = :erpc.call(node, Application, :ensure_all_started, [:elxrbb])
 
     %{peer: peer, node: node}
   end
 
-  test "events cross to another node, but the board does not", %{node: node} do
+  test "a change on one node can be heard and read on another", %{node: node} do
     Events.subscribe(:board)
     wait_until(fn -> self() in :erpc.call(node, :pg, :get_members, [Events, {:board, :all}]) end)
 
-    {:ok, forum} = :erpc.call(node, Server, :create_forum, [:board, %{name: "Far away"}])
+    {:ok, forum} = :erpc.call(node, Board, :create_forum, [%{name: "Far away"}])
+    on_exit(fn -> Sandbox.unboxed_run(Repo, fn -> Repo.delete!(forum) end) end)
 
     assert_receive {:event, %Event{type: :forum_created, record: ^forum}}, 1_000
-    assert Server.fetch_forum(:board, forum.id) == {:error, {:not_found, :forum}}
+    assert Sandbox.unboxed_run(Repo, fn -> Board.fetch_forum(forum.id) end) == {:ok, forum}
   end
 
   test "people on a node that goes away are no longer online", %{peer: peer, node: node} do

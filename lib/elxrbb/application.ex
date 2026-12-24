@@ -8,13 +8,14 @@ defmodule ElxrBB.Application do
   @impl true
   def start(_type, _args) do
     children = [
+      ElxrBB.Repo,
       {ElxrBB.Board.Supervisor, :board},
       {Phoenix.PubSub, name: ElxrBB.PubSub},
       ElxrBBWeb.Endpoint
     ]
 
-    # The board and the web server restart separately. A crash of the board must not
-    # close the pages that people have open.
+    # Each part restarts separately. A crash in one of them must not close the pages
+    # that people have open.
     Supervisor.start_link(children, strategy: :one_for_one, name: ElxrBB.Supervisor)
   end
 end

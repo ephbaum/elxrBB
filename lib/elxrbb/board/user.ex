@@ -6,42 +6,36 @@ defmodule ElxrBB.Board.User do
   belong to a different part of the system and never appear here.
   """
 
-  alias ElxrBB.Board.Validation
+  use Ecto.Schema
 
-  @enforce_keys [:username]
-  defstruct [:id, :username, :bio, :inserted_at, role: :member]
+  import Ecto.Changeset
+  import ElxrBB.Board.Validation
 
-  @type role :: :member | :moderator | :admin
-  @type t :: %__MODULE__{
-          id: pos_integer() | nil,
-          username: String.t(),
-          bio: String.t() | nil,
-          inserted_at: DateTime.t() | nil,
-          role: role()
-        }
+  @type t :: %__MODULE__{}
+
+  schema "users" do
+    field :username, :string
+    field :bio, :string
+    field :role, Ecto.Enum, values: [:member, :moderator, :admin], default: :member
+    timestamps(type: :utc_datetime_usec, updated_at: false)
+  end
 
   @doc """
-  Validates `attrs` and builds a user.
+  Checks `attrs` for a new user.
 
   `:role` is ignored if it is passed, so a sign-up form cannot create an admin.
   """
-  @spec new(map()) :: {:ok, t()} | {:error, Validation.errors()}
-  def new(attrs) do
-    attrs = Validation.take(attrs, [:username, :bio])
-
-    errors =
-      Validation.required(attrs, :username) ++
-        Validation.length(attrs, :username, 3..32) ++
-        Validation.format(
-          attrs,
-          :username,
-          ~r/\A[A-Za-z0-9_-]+\z/,
-          "may only contain letters, digits, _ and -"
-        ) ++
-        Validation.length(attrs, :bio, 1..500)
-
-    with {:ok, attrs} <- Validation.check(errors, attrs) do
-      {:ok, struct!(__MODULE__, attrs)}
-    end
+  @spec changeset(t(), map()) :: Ecto.Changeset.t()
+  def changeset(user, attrs) do
+    user
+    |> cast(attrs, [:username, :bio])
+    |> clean_text([:username, :bio])
+    |> validate_required([:username])
+    |> validate_length(:username, min: 3, max: 32)
+    |> validate_format(:username, ~r/\A[A-Za-z0-9_-]+\z/,
+      message: "may only contain letters, digits, _ and -"
+    )
+    |> validate_length(:bio, max: 500)
+    |> unique_constraint(:username)
   end
 end

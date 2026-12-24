@@ -8,15 +8,13 @@ defmodule ElxrBB.Board.Views do
 
   use GenServer
 
-  alias ElxrBB.Board.Server
+  alias ElxrBB.Board
 
   @interval 10_000
 
   @doc """
-  Starts counting for the board named by `:board`.
-
-  `:name` names both the process and its table. `:interval` is the time between
-  saves, in milliseconds.
+  Starts counting. `:name` names both the process and its table. `:interval` is the
+  time between saves, in milliseconds.
   """
   @spec start_link(keyword()) :: GenServer.on_start()
   def start_link(opts) do
@@ -51,7 +49,6 @@ defmodule ElxrBB.Board.Views do
 
     state = %{
       table: name,
-      board: Keyword.fetch!(opts, :board),
       interval: Keyword.get(opts, :interval, @interval)
     }
 
@@ -86,6 +83,6 @@ defmodule ElxrBB.Board.Views do
           into: %{},
           do: {topic_id, count}
 
-    if counts != %{}, do: Server.add_views(state.board, counts), else: :ok
+    if counts != %{}, do: Board.add_views(counts), else: :ok
   end
 end

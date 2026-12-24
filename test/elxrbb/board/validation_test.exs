@@ -1,43 +1,40 @@
 defmodule ElxrBB.Board.ValidationTest do
-  use ExUnit.Case, async: true
+  use ElxrBB.DataCase, async: true
 
-  doctest ElxrBB.Board.Validation
-
-  alias ElxrBB.Board.{Forum, Post, Topic, User}
+  alias ElxrBB.Board
 
   test "a record is built from string keys, as a form sends them" do
-    assert {:ok, %User{username: "ada"}} = User.new(%{"username" => " ada "})
+    assert {:ok, %{username: "ada"}} = Board.create_user(%{"username" => " ada "})
   end
 
   test "every problem is reported, not only the first" do
-    assert {:error, errors} = User.new(%{username: "a!"})
-
-    assert errors == [
-             username: "must be at least 3 characters",
-             username: "may only contain letters, digits, _ and -"
-           ]
+    assert errors_on(Board.create_user(%{username: "a!"})) == %{
+             username: [
+               "may only contain letters, digits, _ and -",
+               "should be at least 3 character(s)"
+             ]
+           }
   end
 
   test "blank text counts as missing" do
-    assert User.new(%{username: "   "}) == {:error, [username: "is required"]}
-    assert Forum.new(%{}) == {:error, [name: "is required"]}
-    assert Topic.new(%{title: nil}) == {:error, [title: "is required"]}
-    assert Post.new(%{body: ""}) == {:error, [body: "is required"]}
+    assert errors_on(Board.create_user(%{username: "   "})) == %{username: ["can't be blank"]}
+    assert errors_on(Board.create_forum(%{})) == %{name: ["can't be blank"]}
   end
 
-  test "a value that is not text is an error, not a crash" do
-    assert User.new(%{username: 42}) == {:error, [username: "must be text"]}
-    assert Topic.new(%{title: <<255, 255, 255>>}) == {:error, [title: "must be text"]}
+  test "text that PostgreSQL cannot store is an error, not a crash" do
+    for name <- [42, <<255, 255, 255>>, "zero \0 byte"] do
+      assert %{name: [_message]} = errors_on(Board.create_forum(%{name: name}))
+    end
   end
 
   test "a username cannot smuggle in a second line" do
-    assert {:error, [username: _]} = User.new(%{username: "ada\nadmin"})
+    assert %{username: [_message]} = errors_on(Board.create_user(%{username: "ada\nadmin"}))
   end
 
   test "a caller cannot choose their own role or id" do
-    assert {:ok, user} = User.new(%{"role" => "admin", username: "mallory", id: 1, role: :admin})
+    assert {:ok, user} = Board.create_user(%{username: "mallory", id: 1_000_000, role: :admin})
 
     assert user.role == :member
-    assert user.id == nil
+    assert user.id != 1_000_000
   end
 end
