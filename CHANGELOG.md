@@ -5,6 +5,7 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
+- Lesson 5: replies to replies, editing, and deletion that keeps the thread intact
 - Lesson 4: supervision, and an ETS table that outlives a crash of the board
 - Lesson 3: a process that holds the board and takes one change at a time
 - Lesson 2: the board as plain data, with users, forums, topics and replies

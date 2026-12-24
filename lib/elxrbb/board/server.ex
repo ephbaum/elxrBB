@@ -46,6 +46,18 @@ defmodule ElxrBB.Board.Server do
     GenServer.call(name, {:create_post, topic_id, user_id, attrs})
   end
 
+  @spec edit_post(name(), Board.id(), Board.id(), map()) ::
+          {:ok, Post.t()} | Board.invalid() | Board.not_found() | Board.not_allowed()
+  def edit_post(name, post_id, user_id, attrs) when is_map(attrs) do
+    GenServer.call(name, {:edit_post, post_id, user_id, attrs})
+  end
+
+  @spec delete_post(name(), Board.id(), Board.id()) ::
+          {:ok, Post.t()} | Board.not_found() | Board.not_allowed()
+  def delete_post(name, post_id, user_id) do
+    GenServer.call(name, {:delete_post, post_id, user_id})
+  end
+
   ## Reading: these also run in the process that asks, and skip the server.
 
   @spec fetch_user(name(), Board.id()) :: {:ok, User.t()} | Board.not_found()
@@ -56,6 +68,12 @@ defmodule ElxrBB.Board.Server do
 
   @spec fetch_topic(name(), Board.id()) :: {:ok, Topic.t()} | Board.not_found()
   def fetch_topic(name, id), do: fetch(name, Topic, :topic, id)
+
+  @doc "Finds a post. A deleted one is found, but has no text."
+  @spec fetch_post(name(), Board.id()) :: {:ok, Post.t()} | Board.not_found()
+  def fetch_post(name, id) do
+    with {:ok, post} <- fetch(name, Post, :post, id), do: {:ok, Post.redact(post)}
+  end
 
   @doc "Lists forums, oldest first."
   @spec list_forums(name()) :: [Forum.t()]
@@ -69,10 +87,10 @@ defmodule ElxrBB.Board.Server do
     name |> Store.list(Topic, %{forum_id: forum_id}) |> Board.sort_topics()
   end
 
-  @doc "Lists a topic's posts, oldest first."
+  @doc "Lists a topic's posts, oldest first. Deleted ones have no text."
   @spec list_posts(name(), Board.id()) :: [Post.t()]
   def list_posts(name, topic_id) do
-    name |> Store.list(Post, %{topic_id: topic_id}) |> Enum.sort_by(& &1.id)
+    name |> Store.list(Post, %{topic_id: topic_id}) |> Board.present_posts()
   end
 
   defp fetch(name, module, kind, id) do
@@ -103,6 +121,14 @@ defmodule ElxrBB.Board.Server do
 
   def handle_call({:create_post, topic_id, user_id, attrs}, _from, state) do
     state.board |> Board.create_post(topic_id, user_id, attrs) |> keep(state)
+  end
+
+  def handle_call({:edit_post, post_id, user_id, attrs}, _from, state) do
+    state.board |> Board.edit_post(post_id, user_id, attrs) |> keep(state)
+  end
+
+  def handle_call({:delete_post, post_id, user_id}, _from, state) do
+    state.board |> Board.delete_post(post_id, user_id) |> keep(state)
   end
 
   # A change that worked is saved before the caller hears about it, so the caller

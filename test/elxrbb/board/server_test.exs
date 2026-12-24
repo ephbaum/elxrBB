@@ -56,6 +56,19 @@ defmodule ElxrBB.Board.ServerTest do
     :sys.resume(server)
   end
 
+  test "edits and deletions reach the readers", context do
+    %{server: server, ada: ada, topic: topic} = context
+    [post] = Server.list_posts(server, topic.id)
+
+    {:ok, edited} = Server.edit_post(server, post.id, ada.id, %{body: "Second thoughts"})
+    assert Server.fetch_post(server, post.id) == {:ok, edited}
+
+    {:ok, deleted} = Server.delete_post(server, post.id, ada.id)
+    assert deleted.body == nil
+    assert Server.fetch_post(server, post.id) == {:ok, deleted}
+    assert Server.list_posts(server, topic.id) == [deleted]
+  end
+
   test "replies sent at the same moment are all kept", context do
     %{server: server, ada: ada, topic: topic} = context
 

@@ -10,7 +10,8 @@ produces exactly that commit.
 
 ## Where it stands
 
-Lessons 1 to 4 are done. The board has users, forums, topics and replies. Its
+Lessons 1 to 5 are done. The board has users, forums, topics and threaded replies
+that their authors can edit and delete. Its
 rules are plain functions, one supervised process makes the changes, and an ETS
 table holds the records. The board survives a crash of that process, but not a
 restart of the application. There are no web pages or database yet.

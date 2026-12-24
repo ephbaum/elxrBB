@@ -96,4 +96,74 @@ defmodule ElxrBB.BoardTest do
                {:error, {:not_found, :user}}
     end
   end
+
+  describe "threads, edits and deletion" do
+    setup %{board: board, ada: ada, forum: forum} do
+      {:ok, bob, board} = Board.create_user(board, %{username: "bob"})
+
+      {:ok, topic, board} =
+        Board.create_topic(board, forum.id, ada.id, %{title: "Hello", body: "First"})
+
+      {:ok, other, board} =
+        Board.create_topic(board, forum.id, ada.id, %{title: "Other", body: "Elsewhere"})
+
+      [post] = Board.list_posts(board, topic.id)
+      %{board: board, bob: bob, topic: topic, other: other, post: post}
+    end
+
+    test "a reply can answer a post in the same topic only", context do
+      %{board: board, bob: bob, topic: topic, other: other, post: post} = context
+      attrs = %{body: "I agree", parent_id: post.id}
+
+      assert {:ok, reply, _board} = Board.create_post(board, topic.id, bob.id, attrs)
+      assert reply.parent_id == post.id
+
+      assert Board.create_post(board, other.id, bob.id, attrs) ==
+               {:error, [parent_id: "is not a post in this topic"]}
+    end
+
+    test "an author can edit the text and nothing else", context do
+      %{board: board, ada: ada, topic: topic, post: post} = context
+      attrs = %{body: "First!", user_id: 999, topic_id: 999, parent_id: 999}
+
+      assert {:ok, edited, board} = Board.edit_post(board, post.id, ada.id, attrs)
+      assert edited == %{post | body: "First!", edited_at: edited.edited_at}
+      assert %DateTime{} = edited.edited_at
+      assert Board.list_posts(board, topic.id) == [edited]
+
+      assert Board.edit_post(board, post.id, ada.id, %{body: " "}) ==
+               {:error, [body: "is required"]}
+    end
+
+    test "nobody can edit or delete another person's post", context do
+      %{board: board, bob: bob, post: post} = context
+
+      assert Board.edit_post(board, post.id, bob.id, %{body: "Ha"}) == {:error, :not_allowed}
+      assert Board.delete_post(board, post.id, bob.id) == {:error, :not_allowed}
+    end
+
+    test "a deleted post keeps its place but not its text", context do
+      %{board: board, ada: ada, bob: bob, topic: topic, post: post} = context
+
+      {:ok, reply, board} =
+        Board.create_post(board, topic.id, bob.id, %{body: "Why?", parent_id: post.id})
+
+      assert {:ok, %{body: nil}, board} = Board.delete_post(board, post.id, ada.id)
+      assert [%{body: nil, deleted_at: %DateTime{}}, ^reply] = Board.list_posts(board, topic.id)
+      assert {:ok, %{body: nil}} = Board.fetch_post(board, post.id)
+    end
+
+    test "a deleted post cannot be edited, deleted again or answered", context do
+      %{board: board, ada: ada, topic: topic, post: post} = context
+      {:ok, _post, board} = Board.delete_post(board, post.id, ada.id)
+
+      assert Board.edit_post(board, post.id, ada.id, %{body: "x"}) ==
+               {:error, {:not_found, :post}}
+
+      assert Board.delete_post(board, post.id, ada.id) == {:error, {:not_found, :post}}
+
+      assert {:error, [parent_id: _]} =
+               Board.create_post(board, topic.id, ada.id, %{body: "x", parent_id: post.id})
+    end
+  end
 end

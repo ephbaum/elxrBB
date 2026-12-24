@@ -15,7 +15,7 @@ defmodule ElxrBB.Board do
   defstruct next_id: 1, users: %{}, forums: %{}, topics: %{}, posts: %{}, changes: %{}
 
   @type id :: pos_integer()
-  @type kind :: :user | :forum | :topic
+  @type kind :: :user | :forum | :topic | :post
   @type t :: %__MODULE__{
           next_id: id(),
           users: %{id() => User.t()},
@@ -26,6 +26,7 @@ defmodule ElxrBB.Board do
         }
   @type board_record :: User.t() | Forum.t() | Topic.t() | Post.t()
   @type not_found :: {:error, {:not_found, kind()}}
+  @type not_allowed :: {:error, :not_allowed}
   @type invalid :: {:error, Validation.errors()}
 
   @doc "Returns an empty board."
@@ -82,14 +83,41 @@ defmodule ElxrBB.Board do
     end
   end
 
-  @doc "Replies to a topic."
+  @doc """
+  Replies to a topic.
+
+  To answer another post, pass its id as `:parent_id`. It has to be in the same
+  topic and not deleted.
+  """
   @spec create_post(t(), id(), id(), map()) :: {:ok, Post.t(), t()} | invalid() | not_found()
   def create_post(board, topic_id, user_id, attrs) do
     with {:ok, topic} <- fetch_topic(board, topic_id),
          {:ok, _user} <- fetch_user(board, user_id),
-         {:ok, post} <- Post.new(attrs) do
+         {:ok, post} <- Post.new(attrs),
+         :ok <- ensure_parent(board, topic_id, post.parent_id) do
       {post, board} = add_post(board, topic, user_id, post)
       {:ok, post, board}
+    end
+  end
+
+  @doc "Changes the text of a post. Only its author may do this."
+  @spec edit_post(t(), id(), id(), map()) ::
+          {:ok, Post.t(), t()} | invalid() | not_found() | not_allowed()
+  def edit_post(board, post_id, user_id, attrs) do
+    with {:ok, post} <- fetch_live_post(board, post_id),
+         :ok <- ensure_author(post, user_id),
+         {:ok, post} <- Post.edit(post, attrs) do
+      {:ok, post, put(board, post)}
+    end
+  end
+
+  @doc "Deletes a post, leaving its place in the topic. Only its author may do this."
+  @spec delete_post(t(), id(), id()) :: {:ok, Post.t(), t()} | not_found() | not_allowed()
+  def delete_post(board, post_id, user_id) do
+    with {:ok, post} <- fetch_live_post(board, post_id),
+         :ok <- ensure_author(post, user_id) do
+      post = Post.delete(post)
+      {:ok, Post.redact(post), put(board, post)}
     end
   end
 
@@ -101,6 +129,12 @@ defmodule ElxrBB.Board do
 
   @spec fetch_topic(t(), id()) :: {:ok, Topic.t()} | not_found()
   def fetch_topic(board, id), do: fetch(board.topics, :topic, id)
+
+  @doc "Finds a post. A deleted one is found, but has no text."
+  @spec fetch_post(t(), id()) :: {:ok, Post.t()} | not_found()
+  def fetch_post(board, id) do
+    with {:ok, post} <- fetch(board.posts, :post, id), do: {:ok, Post.redact(post)}
+  end
 
   @doc "Lists forums, oldest first."
   @spec list_forums(t()) :: [Forum.t()]
@@ -121,14 +155,18 @@ defmodule ElxrBB.Board do
   @spec sort_topics([Topic.t()]) :: [Topic.t()]
   def sort_topics(topics), do: Enum.sort_by(topics, & &1.last_post_id, :desc)
 
-  @doc "Lists a topic's posts, oldest first."
+  @doc "Lists a topic's posts, oldest first. Deleted ones have no text."
   @spec list_posts(t(), id()) :: [Post.t()]
   def list_posts(board, topic_id) do
     board.posts
     |> Map.values()
     |> Enum.filter(&(&1.topic_id == topic_id))
-    |> Enum.sort_by(& &1.id)
+    |> present_posts()
   end
+
+  @doc "Puts the oldest post first, and hides the text of deleted ones."
+  @spec present_posts([Post.t()]) :: [Post.t()]
+  def present_posts(posts), do: posts |> Enum.sort_by(& &1.id) |> Enum.map(&Post.redact/1)
 
   defp fetch(records, kind, id) do
     case records do
@@ -157,6 +195,25 @@ defmodule ElxrBB.Board do
   defp add_post(board, topic, user_id, post) do
     {post, board} = insert(board, %{post | topic_id: topic.id, user_id: user_id})
     {post, put(board, %{topic | last_post_id: post.id})}
+  end
+
+  defp fetch_live_post(board, id) do
+    case fetch(board.posts, :post, id) do
+      {:ok, %Post{deleted_at: nil} = post} -> {:ok, post}
+      _ -> {:error, {:not_found, :post}}
+    end
+  end
+
+  defp ensure_author(%Post{user_id: id}, id), do: :ok
+  defp ensure_author(_post, _user_id), do: {:error, :not_allowed}
+
+  defp ensure_parent(_board, _topic_id, nil), do: :ok
+
+  defp ensure_parent(board, topic_id, parent_id) do
+    case fetch_live_post(board, parent_id) do
+      {:ok, %Post{topic_id: ^topic_id}} -> :ok
+      _ -> {:error, [parent_id: "is not a post in this topic"]}
+    end
   end
 
   defp ensure_username_free(board, username) do
