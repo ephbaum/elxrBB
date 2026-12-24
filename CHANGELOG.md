@@ -5,13 +5,12 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
-- Project restart documentation
-- Archive branch for original work
-- Fresh Phoenix project structure
+- Lesson 2: the board as plain data, with users, forums, topics and replies
+- Lesson 1: the project, URL slugs, `mix check` and CI
+- The GPL-3.0 license text, which the README had always referred to
 
 ### Changed
-- Complete project restart from scratch
-- Modern Phoenix patterns and structure
+- Restarted from plain Elixir and OTP, with Phoenix to follow in lesson 9
 
 ## [2023-04-09] - Original Project
 
