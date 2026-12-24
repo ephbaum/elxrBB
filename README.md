@@ -10,12 +10,16 @@ produces exactly that commit.
 
 ## Where it stands
 
-Lessons 1 to 6 are done. The board has users, forums, topics and threaded replies
-that their authors can edit and delete. Its
-rules are plain functions, one supervised process makes the changes, and an ETS
-table holds the records. Each change is announced as an event, on every connected
-node. The board survives a crash of that process, but not a
-restart of the application. There are no web pages or database yet.
+Lessons 1 to 7 are done. There are no web pages or database yet, but you can use
+all of this from `iex`:
+
+- Users, forums, topics and threaded replies. Authors can edit and delete their own
+  posts.
+- The rules are plain functions. One supervised process makes the changes, and an
+  ETS table holds the records. The board survives a crash of that process, but not a
+  restart of the application.
+- Each change is announced as an event, on every connected node.
+- A list of who is online, on every connected node.
 
 ## Run it
 

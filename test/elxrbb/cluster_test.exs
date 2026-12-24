@@ -2,7 +2,7 @@ defmodule ElxrBB.ClusterTest do
   use ExUnit.Case
 
   alias ElxrBB.Board.{Event, Server}
-  alias ElxrBB.Events
+  alias ElxrBB.{Events, Presence}
 
   @moduletag :cluster
 
@@ -32,6 +32,22 @@ defmodule ElxrBB.ClusterTest do
 
     assert_receive {:event, %Event{type: :forum_created, record: ^forum}}, 1_000
     assert Server.fetch_forum(:board, forum.id) == {:error, {:not_found, :forum}}
+  end
+
+  test "people on a node that goes away are no longer online", %{peer: peer, node: node} do
+    ref = Presence.watch()
+
+    # An agent is a process that holds a value and runs functions on it. This one
+    # holds :board, so it calls Presence.enter(:board, 42) on the other node.
+    {:ok, page} = :erpc.call(node, Agent, :start, [Function, :identity, [:board]])
+    :ok = :erpc.call(node, Agent, :get, [page, Presence, :enter, [42]])
+
+    assert_receive {^ref, :join, {:board, :board, 42}, [^page]}, 1_000
+    assert Presence.users(:board) == [42]
+
+    :peer.stop(peer)
+    assert_receive {^ref, :leave, {:board, :board, 42}, [^page]}, 1_000
+    assert Presence.users(:board) == []
   end
 
   defp wait_until(check, tries \\ 100) do
