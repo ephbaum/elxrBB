@@ -10,27 +10,28 @@ produces exactly that commit.
 
 ## Where it stands
 
-Lessons 1 to 8 are done. There are no web pages or database yet, but you can use
-all of this from `iex`:
+Lessons 1 to 9 are done. You can browse the forum, and it updates while you watch.
+Visitors cannot write yet, so users, topics and replies are made from `iex`. There is
+no database.
 
-- Users, forums, topics and threaded replies. Authors can edit and delete their own
-  posts.
 - The rules are plain functions. One supervised process makes the changes, and an
   ETS table holds the records. The board survives a crash of that process, but not a
   restart of the application.
 - Each change is announced as an event, on every connected node.
-- A list of who is online, on every connected node.
-- Post counts that are always right, and view counts that are saved in batches.
+- Each open page is a process that listens for events and counts as someone online.
+- Post counts are always right. View counts are saved in batches.
 
 ## Run it
 
-You need the Elixir and Erlang versions in `.tool-versions`. Nothing else is
-required.
+You need the Elixir and Erlang versions in `.tool-versions`.
 
 ```console
+$ mix deps.get
 $ mix check     # formatting, compiler warnings and all tests, including two nodes
-$ iex -S mix
+$ iex -S mix phx.server
 ```
+
+Open <http://localhost:4000>, then try this in `iex`:
 
 ```elixir
 alias ElxrBB.Board.Server

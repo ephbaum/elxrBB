@@ -1,0 +1,42 @@
+:root {
+  color-scheme: light dark;
+  --line: light-dark(#d5d5dc, #44444f);
+  --quiet: light-dark(#5a5a66, #ababb8);
+  --link: light-dark(#5b2a86, #cda5f3);
+}
+
+body {
+  margin: 0 auto;
+  max-width: 46rem;
+  padding: 1rem;
+  font: 1rem/1.6 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+
+header {
+  display: flex;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 0.5rem;
+}
+
+header a { font-weight: bold; }
+a { color: var(--link); }
+main:focus { outline: none; }
+h1 { line-height: 1.2; }
+h2 { font-size: 1.1rem; margin: 0; }
+
+.skip { position: absolute; left: -999rem; }
+.skip:focus { position: static; }
+.meta, time { color: var(--quiet); font-size: 0.875rem; margin: 0; }
+.cards { list-style: none; padding: 0; }
+.cards li { border-bottom: 1px solid var(--line); padding: 0.75rem 0; }
+.cards p { margin: 0; }
+section { margin-top: 2rem; }
+
+.threads { list-style: none; padding: 0; }
+.threads .threads { border-left: 2px solid var(--line); padding-left: 1rem; }
+article { padding: 0.5rem 0; }
+.body { margin: 0; white-space: pre-line; }
+.deleted { color: var(--quiet); font-style: italic; margin: 0; }
+.news:not(:empty) { border-top: 1px solid var(--line); padding-top: 0.5rem; }

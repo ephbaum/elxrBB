@@ -5,6 +5,7 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
+- Lesson 9: live web pages for forums and topics, with Phoenix LiveView
 - Lesson 8: exact post counts, and view counts that are saved in batches
 - Lesson 7: who is online, across every connected node
 - Lesson 6: events that reach every connected node, and a list of recent activity
