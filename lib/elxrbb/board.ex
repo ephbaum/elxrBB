@@ -7,12 +7,13 @@ defmodule ElxrBB.Board do
   board that was passed in is untouched.
 
   A board also remembers which records changed. Whoever saves them elsewhere calls
-  `take_changes/1` to collect them, and `from_records/1` to rebuild the board.
+  `take_changes/1` to collect them, and `from_records/1` to rebuild the board. In the
+  same way, `take_events/1` collects what happened, for whoever announces it.
   """
 
-  alias ElxrBB.Board.{Forum, Post, Topic, User, Validation}
+  alias ElxrBB.Board.{Event, Forum, Post, Topic, User, Validation}
 
-  defstruct next_id: 1, users: %{}, forums: %{}, topics: %{}, posts: %{}, changes: %{}
+  defstruct next_id: 1, users: %{}, forums: %{}, topics: %{}, posts: %{}, changes: %{}, events: []
 
   @type id :: pos_integer()
   @type kind :: :user | :forum | :topic | :post
@@ -22,7 +23,8 @@ defmodule ElxrBB.Board do
           forums: %{id() => Forum.t()},
           topics: %{id() => Topic.t()},
           posts: %{id() => Post.t()},
-          changes: %{id() => board_record()}
+          changes: %{id() => board_record()},
+          events: [Event.t()]
         }
   @type board_record :: User.t() | Forum.t() | Topic.t() | Post.t()
   @type not_found :: {:error, {:not_found, kind()}}
@@ -46,13 +48,17 @@ defmodule ElxrBB.Board do
   @spec take_changes(t()) :: {[board_record()], t()}
   def take_changes(board), do: {Map.values(board.changes), %{board | changes: %{}}}
 
+  @doc "Returns what happened since the last call, oldest first, and forgets it."
+  @spec take_events(t()) :: {[Event.t()], t()}
+  def take_events(board), do: {Enum.reverse(board.events), %{board | events: []}}
+
   @doc "Adds a user. Usernames that differ only by case count as the same name."
   @spec create_user(t(), map()) :: {:ok, User.t(), t()} | invalid()
   def create_user(board, attrs) do
     with {:ok, user} <- User.new(attrs),
          :ok <- ensure_username_free(board, user.username) do
       {user, board} = insert(board, user)
-      {:ok, user, board}
+      {:ok, user, announce(board, :user_joined, user.id, user)}
     end
   end
 
@@ -62,7 +68,7 @@ defmodule ElxrBB.Board do
     with {:ok, forum} <- Forum.new(attrs),
          :ok <- ensure_slug_free(board, forum.slug) do
       {forum, board} = insert(board, forum)
-      {:ok, forum, board}
+      {:ok, forum, announce(board, :forum_created, nil, forum)}
     end
   end
 
@@ -79,7 +85,8 @@ defmodule ElxrBB.Board do
          {:ok, post} <- Post.new(attrs) do
       {topic, board} = insert(board, %{topic | forum_id: forum_id, user_id: user_id})
       {post, board} = add_post(board, topic, user_id, post)
-      {:ok, %{topic | last_post_id: post.id}, board}
+      topic = %{topic | last_post_id: post.id}
+      {:ok, topic, announce(board, :topic_started, user_id, topic)}
     end
   end
 
@@ -96,7 +103,7 @@ defmodule ElxrBB.Board do
          {:ok, post} <- Post.new(attrs),
          :ok <- ensure_parent(board, topic_id, post.parent_id) do
       {post, board} = add_post(board, topic, user_id, post)
-      {:ok, post, board}
+      {:ok, post, announce(board, :reply_posted, user_id, post)}
     end
   end
 
@@ -107,7 +114,7 @@ defmodule ElxrBB.Board do
     with {:ok, post} <- fetch_live_post(board, post_id),
          :ok <- ensure_author(post, user_id),
          {:ok, post} <- Post.edit(post, attrs) do
-      {:ok, post, put(board, post)}
+      {:ok, post, board |> put(post) |> announce(:post_edited, user_id, post)}
     end
   end
 
@@ -116,8 +123,9 @@ defmodule ElxrBB.Board do
   def delete_post(board, post_id, user_id) do
     with {:ok, post} <- fetch_live_post(board, post_id),
          :ok <- ensure_author(post, user_id) do
-      post = Post.delete(post)
-      {:ok, Post.redact(post), put(board, post)}
+      board = put(board, Post.delete(post))
+      {:ok, post} = fetch_post(board, post_id)
+      {:ok, post, announce(board, :post_deleted, user_id, post)}
     end
   end
 
@@ -191,6 +199,26 @@ defmodule ElxrBB.Board do
   defp key(%Forum{}), do: :forums
   defp key(%Topic{}), do: :topics
   defp key(%Post{}), do: :posts
+
+  defp announce(board, type, actor_id, record) do
+    {forum_id, topic_id} = location(board, record)
+
+    event = %Event{
+      type: type,
+      record: record,
+      at: DateTime.utc_now(),
+      actor_id: actor_id,
+      forum_id: forum_id,
+      topic_id: topic_id
+    }
+
+    %{board | events: [event | board.events]}
+  end
+
+  defp location(_board, %User{}), do: {nil, nil}
+  defp location(_board, %Forum{id: id}), do: {id, nil}
+  defp location(_board, %Topic{id: id, forum_id: forum_id}), do: {forum_id, id}
+  defp location(board, %Post{topic_id: id}), do: location(board, Map.fetch!(board.topics, id))
 
   defp add_post(board, topic, user_id, post) do
     {post, board} = insert(board, %{post | topic_id: topic.id, user_id: user_id})

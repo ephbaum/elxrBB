@@ -4,7 +4,8 @@ defmodule ElxrBB.Board.Server do
 
   Changes go through the process one at a time, so two people can never change the
   same board at once. The rules are all in `ElxrBB.Board`. Each change is saved in
-  `ElxrBB.Board.Store`, and reading goes straight there without waiting.
+  `ElxrBB.Board.Store`, and reading goes straight there without waiting. Then
+  `ElxrBB.Events` announces it.
 
   One name identifies both the process and its table.
   """
@@ -13,6 +14,7 @@ defmodule ElxrBB.Board.Server do
 
   alias ElxrBB.Board
   alias ElxrBB.Board.{Forum, Post, Store, Topic, User}
+  alias ElxrBB.Events
 
   @type name :: atom()
 
@@ -131,11 +133,14 @@ defmodule ElxrBB.Board.Server do
     state.board |> Board.delete_post(post_id, user_id) |> keep(state)
   end
 
-  # A change that worked is saved before the caller hears about it, so the caller
-  # can read it straight away. One that failed leaves everything alone.
+  # A change that worked is saved before anyone hears about it, so whoever does can
+  # read it straight away. One that failed leaves everything alone.
   defp keep({:ok, record, board}, state) do
     {changes, board} = Board.take_changes(board)
+    {events, board} = Board.take_events(board)
+
     :ok = Store.put(state.table, changes)
+    Enum.each(events, &Events.publish(state.table, &1))
 
     {:reply, {:ok, record}, %{state | board: board}}
   end

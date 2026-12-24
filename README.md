@@ -10,10 +10,11 @@ produces exactly that commit.
 
 ## Where it stands
 
-Lessons 1 to 5 are done. The board has users, forums, topics and threaded replies
+Lessons 1 to 6 are done. The board has users, forums, topics and threaded replies
 that their authors can edit and delete. Its
 rules are plain functions, one supervised process makes the changes, and an ETS
-table holds the records. The board survives a crash of that process, but not a
+table holds the records. Each change is announced as an event, on every connected
+node. The board survives a crash of that process, but not a
 restart of the application. There are no web pages or database yet.
 
 ## Run it
@@ -22,7 +23,7 @@ You need the Elixir and Erlang versions in `.tool-versions`. Nothing else is
 required.
 
 ```console
-$ mix check     # formatting, compiler warnings and tests
+$ mix check     # formatting, compiler warnings and all tests, including two nodes
 $ iex -S mix
 ```
 

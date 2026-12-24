@@ -28,7 +28,11 @@ defmodule ElxrBB.MixProject do
 
   defp aliases do
     [
-      check: ["format --check-formatted", "compile --warnings-as-errors", "test"]
+      check: [
+        "format --check-formatted",
+        "compile --warnings-as-errors",
+        "test --include cluster"
+      ]
     ]
   end
 

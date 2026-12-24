@@ -32,10 +32,30 @@ defmodule ElxrBB.BoardTest do
       Board.create_topic(board, forum.id, ada.id, %{title: "Hello", body: "World"})
 
     {records, board} = Board.take_changes(board)
+    {_events, board} = Board.take_events(board)
 
     assert length(records) == 4
     assert Board.from_records(records) == board
     assert Board.take_changes(board) == {[], board}
+  end
+
+  test "a board says what happened, in order", %{board: board, ada: ada, forum: forum} do
+    {:ok, topic, board} =
+      Board.create_topic(board, forum.id, ada.id, %{title: "Hello", body: "World"})
+
+    {:ok, reply, board} = Board.create_post(board, topic.id, ada.id, %{body: "Secret"})
+    {:ok, _post, board} = Board.edit_post(board, reply.id, ada.id, %{body: "Still secret"})
+    {:ok, _post, board} = Board.delete_post(board, reply.id, ada.id)
+    {events, board} = Board.take_events(board)
+
+    assert Enum.map(events, & &1.type) ==
+             [:user_joined, :forum_created, :topic_started] ++
+               [:reply_posted, :post_edited, :post_deleted]
+
+    deleted = List.last(events)
+    assert deleted.record.body == nil
+    assert {deleted.actor_id, deleted.forum_id, deleted.topic_id} == {ada.id, forum.id, topic.id}
+    assert Board.take_events(board) == {[], board}
   end
 
   describe "create_topic/4" do

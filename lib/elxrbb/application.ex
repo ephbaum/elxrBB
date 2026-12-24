@@ -7,11 +7,13 @@ defmodule ElxrBB.Application do
 
   @impl true
   def start(_type, _args) do
-    # The server fills its board from the store, so it starts second. It also
-    # restarts if the store does.
+    # Each child needs the ones above it, and restarts if one of them does. The
+    # store needs nothing, so no other crash can reach the data.
     children = [
       {ElxrBB.Board.Store, :board},
-      {ElxrBB.Board.Server, :board}
+      ElxrBB.Events,
+      {ElxrBB.Board.Server, :board},
+      {ElxrBB.Board.Recent, board: :board, name: ElxrBB.Board.Recent}
     ]
 
     Supervisor.start_link(children, strategy: :rest_for_one, name: ElxrBB.Supervisor)
