@@ -60,6 +60,12 @@ defmodule ElxrBB.Board.Server do
     GenServer.call(name, {:delete_post, post_id, user_id})
   end
 
+  @doc "Adds views to topics. `counts` maps the id of each topic to a number."
+  @spec add_views(name(), %{Board.id() => pos_integer()}) :: :ok
+  def add_views(name, counts) when is_map(counts) do
+    GenServer.call(name, {:add_views, counts})
+  end
+
   ## Reading: these also run in the process that asks, and skip the server.
 
   @spec fetch_user(name(), Board.id()) :: {:ok, User.t()} | Board.not_found()
@@ -133,17 +139,22 @@ defmodule ElxrBB.Board.Server do
     state.board |> Board.delete_post(post_id, user_id) |> keep(state)
   end
 
+  def handle_call({:add_views, counts}, _from, state) do
+    {:reply, :ok, save(state, Board.add_views(state.board, counts))}
+  end
+
   # A change that worked is saved before anyone hears about it, so whoever does can
   # read it straight away. One that failed leaves everything alone.
-  defp keep({:ok, record, board}, state) do
+  defp keep({:ok, record, board}, state), do: {:reply, {:ok, record}, save(state, board)}
+  defp keep({:error, reason}, state), do: {:reply, {:error, reason}, state}
+
+  defp save(state, board) do
     {changes, board} = Board.take_changes(board)
     {events, board} = Board.take_events(board)
 
     :ok = Store.put(state.table, changes)
     Enum.each(events, &Events.publish(state.table, &1))
 
-    {:reply, {:ok, record}, %{state | board: board}}
+    %{state | board: board}
   end
-
-  defp keep({:error, reason}, state), do: {:reply, {:error, reason}, state}
 end

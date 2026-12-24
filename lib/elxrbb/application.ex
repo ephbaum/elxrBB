@@ -15,7 +15,8 @@ defmodule ElxrBB.Application do
       ElxrBB.Events,
       ElxrBB.Presence,
       {ElxrBB.Board.Server, :board},
-      {ElxrBB.Board.Recent, board: :board, name: ElxrBB.Board.Recent}
+      {ElxrBB.Board.Recent, board: :board, name: ElxrBB.Board.Recent},
+      {ElxrBB.Board.Views, board: :board, name: ElxrBB.Board.Views}
     ]
 
     Supervisor.start_link(children, strategy: :rest_for_one, name: ElxrBB.Supervisor)

@@ -10,7 +10,7 @@ produces exactly that commit.
 
 ## Where it stands
 
-Lessons 1 to 7 are done. There are no web pages or database yet, but you can use
+Lessons 1 to 8 are done. There are no web pages or database yet, but you can use
 all of this from `iex`:
 
 - Users, forums, topics and threaded replies. Authors can edit and delete their own
@@ -20,6 +20,7 @@ all of this from `iex`:
   restart of the application.
 - Each change is announced as an event, on every connected node.
 - A list of who is online, on every connected node.
+- Post counts that are always right, and view counts that are saved in batches.
 
 ## Run it
 

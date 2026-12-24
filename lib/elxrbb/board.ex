@@ -85,7 +85,7 @@ defmodule ElxrBB.Board do
          {:ok, post} <- Post.new(attrs) do
       {topic, board} = insert(board, %{topic | forum_id: forum_id, user_id: user_id})
       {post, board} = add_post(board, topic, user_id, post)
-      topic = %{topic | last_post_id: post.id}
+      {:ok, topic} = fetch_topic(board, post.topic_id)
       {:ok, topic, announce(board, :topic_started, user_id, topic)}
     end
   end
@@ -123,10 +123,32 @@ defmodule ElxrBB.Board do
   def delete_post(board, post_id, user_id) do
     with {:ok, post} <- fetch_live_post(board, post_id),
          :ok <- ensure_author(post, user_id) do
-      board = put(board, Post.delete(post))
+      topic = Map.fetch!(board.topics, post.topic_id)
+
+      board =
+        board
+        |> put(Post.delete(post))
+        |> put(%{topic | post_count: topic.post_count - 1})
+
       {:ok, post} = fetch_post(board, post_id)
       {:ok, post, announce(board, :post_deleted, user_id, post)}
     end
+  end
+
+  @doc """
+  Adds views to topics. `counts` maps the id of each topic to a number.
+
+  Topics that do not exist are skipped. This is not an event: nobody did anything
+  that another part of the forum should react to.
+  """
+  @spec add_views(t(), %{id() => pos_integer()}) :: t()
+  def add_views(board, counts) do
+    Enum.reduce(counts, board, fn {topic_id, count}, board ->
+      case fetch_topic(board, topic_id) do
+        {:ok, topic} -> put(board, %{topic | view_count: topic.view_count + count})
+        {:error, _reason} -> board
+      end
+    end)
   end
 
   @spec fetch_user(t(), id()) :: {:ok, User.t()} | not_found()
@@ -222,7 +244,8 @@ defmodule ElxrBB.Board do
 
   defp add_post(board, topic, user_id, post) do
     {post, board} = insert(board, %{post | topic_id: topic.id, user_id: user_id})
-    {post, put(board, %{topic | last_post_id: post.id})}
+    topic = %{topic | last_post_id: post.id, post_count: topic.post_count + 1}
+    {post, put(board, topic)}
   end
 
   defp fetch_live_post(board, id) do

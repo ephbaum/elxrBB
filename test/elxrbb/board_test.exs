@@ -186,4 +186,27 @@ defmodule ElxrBB.BoardTest do
                Board.create_post(board, topic.id, ada.id, %{body: "x", parent_id: post.id})
     end
   end
+
+  test "the post count always equals the number of posts that are not deleted", context do
+    %{board: board, ada: ada, forum: forum} = context
+
+    {:ok, topic, board} =
+      Board.create_topic(board, forum.id, ada.id, %{title: "Hello", body: "First"})
+
+    assert topic.post_count == 1
+
+    # Post ten replies, and delete every third one.
+    board =
+      Enum.reduce(1..10, board, fn n, board ->
+        {:ok, post, board} = Board.create_post(board, topic.id, ada.id, %{body: "Reply #{n}"})
+        if rem(n, 3) == 0, do: elem(Board.delete_post(board, post.id, ada.id), 2), else: board
+      end)
+
+    {:ok, topic} = Board.fetch_topic(board, topic.id)
+
+    assert topic.post_count ==
+             Enum.count(Board.list_posts(board, topic.id), &(&1.deleted_at == nil))
+
+    assert topic.post_count == 8
+  end
 end
