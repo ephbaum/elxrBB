@@ -1,117 +1,118 @@
 defmodule ElxrBB.Board.Server do
   @moduledoc """
-  The process that holds the current board.
+  The process that holds the current board, and the way to use it.
 
-  It handles one request at a time, so two people can never change the same board
-  at once. The rules are all in `ElxrBB.Board`; this module only decides who holds
-  the result.
+  Changes go through the process one at a time, so two people can never change the
+  same board at once. The rules are all in `ElxrBB.Board`. Each change is saved in
+  `ElxrBB.Board.Store`, and reading goes straight there without waiting.
 
-  The functions that change something return `{:ok, record}`. The new board stays
-  in the process.
+  One name identifies both the process and its table.
   """
 
   use GenServer
 
   alias ElxrBB.Board
-  alias ElxrBB.Board.{Forum, Post, Topic, User}
+  alias ElxrBB.Board.{Forum, Post, Store, Topic, User}
 
-  @type server :: GenServer.server()
+  @type name :: atom()
 
-  ## Client: these run in the process that asks.
+  ## Changing: these run in the process that asks, and send the server a request.
 
-  @doc "Starts a server with an empty board. Pass `:name` to register it."
-  @spec start_link(GenServer.options()) :: GenServer.on_start()
-  def start_link(opts \\ []) do
-    GenServer.start_link(__MODULE__, nil, opts)
+  @doc "Starts a server for the board in the table `name`, which must exist."
+  @spec start_link(name()) :: GenServer.on_start()
+  def start_link(name) when is_atom(name) do
+    GenServer.start_link(__MODULE__, name, name: name)
   end
 
-  @spec create_user(server(), map()) :: {:ok, User.t()} | Board.invalid()
-  def create_user(server, attrs) when is_map(attrs) do
-    GenServer.call(server, {:create_user, attrs})
+  @spec create_user(name(), map()) :: {:ok, User.t()} | Board.invalid()
+  def create_user(name, attrs) when is_map(attrs) do
+    GenServer.call(name, {:create_user, attrs})
   end
 
-  @spec create_forum(server(), map()) :: {:ok, Forum.t()} | Board.invalid()
-  def create_forum(server, attrs) when is_map(attrs) do
-    GenServer.call(server, {:create_forum, attrs})
+  @spec create_forum(name(), map()) :: {:ok, Forum.t()} | Board.invalid()
+  def create_forum(name, attrs) when is_map(attrs) do
+    GenServer.call(name, {:create_forum, attrs})
   end
 
-  @spec create_topic(server(), Board.id(), Board.id(), map()) ::
+  @spec create_topic(name(), Board.id(), Board.id(), map()) ::
           {:ok, Topic.t()} | Board.invalid() | Board.not_found()
-  def create_topic(server, forum_id, user_id, attrs) when is_map(attrs) do
-    GenServer.call(server, {:create_topic, forum_id, user_id, attrs})
+  def create_topic(name, forum_id, user_id, attrs) when is_map(attrs) do
+    GenServer.call(name, {:create_topic, forum_id, user_id, attrs})
   end
 
-  @spec create_post(server(), Board.id(), Board.id(), map()) ::
+  @spec create_post(name(), Board.id(), Board.id(), map()) ::
           {:ok, Post.t()} | Board.invalid() | Board.not_found()
-  def create_post(server, topic_id, user_id, attrs) when is_map(attrs) do
-    GenServer.call(server, {:create_post, topic_id, user_id, attrs})
+  def create_post(name, topic_id, user_id, attrs) when is_map(attrs) do
+    GenServer.call(name, {:create_post, topic_id, user_id, attrs})
   end
 
-  @spec fetch_user(server(), Board.id()) :: {:ok, User.t()} | Board.not_found()
-  def fetch_user(server, id), do: GenServer.call(server, {:fetch_user, id})
+  ## Reading: these also run in the process that asks, and skip the server.
 
-  @spec fetch_forum(server(), Board.id()) :: {:ok, Forum.t()} | Board.not_found()
-  def fetch_forum(server, id), do: GenServer.call(server, {:fetch_forum, id})
+  @spec fetch_user(name(), Board.id()) :: {:ok, User.t()} | Board.not_found()
+  def fetch_user(name, id), do: fetch(name, User, :user, id)
 
-  @spec fetch_topic(server(), Board.id()) :: {:ok, Topic.t()} | Board.not_found()
-  def fetch_topic(server, id), do: GenServer.call(server, {:fetch_topic, id})
+  @spec fetch_forum(name(), Board.id()) :: {:ok, Forum.t()} | Board.not_found()
+  def fetch_forum(name, id), do: fetch(name, Forum, :forum, id)
 
-  @spec list_forums(server()) :: [Forum.t()]
-  def list_forums(server), do: GenServer.call(server, :list_forums)
+  @spec fetch_topic(name(), Board.id()) :: {:ok, Topic.t()} | Board.not_found()
+  def fetch_topic(name, id), do: fetch(name, Topic, :topic, id)
 
-  @spec list_topics(server(), Board.id()) :: [Topic.t()]
-  def list_topics(server, forum_id), do: GenServer.call(server, {:list_topics, forum_id})
+  @doc "Lists forums, oldest first."
+  @spec list_forums(name()) :: [Forum.t()]
+  def list_forums(name) do
+    name |> Store.list(Forum) |> Enum.sort_by(& &1.id)
+  end
 
-  @spec list_posts(server(), Board.id()) :: [Post.t()]
-  def list_posts(server, topic_id), do: GenServer.call(server, {:list_posts, topic_id})
+  @doc "Lists a forum's topics, the most recently posted in first."
+  @spec list_topics(name(), Board.id()) :: [Topic.t()]
+  def list_topics(name, forum_id) do
+    name |> Store.list(Topic, %{forum_id: forum_id}) |> Board.sort_topics()
+  end
+
+  @doc "Lists a topic's posts, oldest first."
+  @spec list_posts(name(), Board.id()) :: [Post.t()]
+  def list_posts(name, topic_id) do
+    name |> Store.list(Post, %{topic_id: topic_id}) |> Enum.sort_by(& &1.id)
+  end
+
+  defp fetch(name, module, kind, id) do
+    with :error <- Store.fetch(name, module, id) do
+      {:error, {:not_found, kind}}
+    end
+  end
 
   ## Server: these run in the process that holds the board.
 
   @impl true
-  def init(nil), do: {:ok, Board.new()}
+  def init(name) do
+    {:ok, %{table: name, board: name |> Store.all() |> Board.from_records()}}
+  end
 
   @impl true
-  def handle_call({:create_user, attrs}, _from, board) do
-    board |> Board.create_user(attrs) |> keep(board)
+  def handle_call({:create_user, attrs}, _from, state) do
+    state.board |> Board.create_user(attrs) |> keep(state)
   end
 
-  def handle_call({:create_forum, attrs}, _from, board) do
-    board |> Board.create_forum(attrs) |> keep(board)
+  def handle_call({:create_forum, attrs}, _from, state) do
+    state.board |> Board.create_forum(attrs) |> keep(state)
   end
 
-  def handle_call({:create_topic, forum_id, user_id, attrs}, _from, board) do
-    board |> Board.create_topic(forum_id, user_id, attrs) |> keep(board)
+  def handle_call({:create_topic, forum_id, user_id, attrs}, _from, state) do
+    state.board |> Board.create_topic(forum_id, user_id, attrs) |> keep(state)
   end
 
-  def handle_call({:create_post, topic_id, user_id, attrs}, _from, board) do
-    board |> Board.create_post(topic_id, user_id, attrs) |> keep(board)
+  def handle_call({:create_post, topic_id, user_id, attrs}, _from, state) do
+    state.board |> Board.create_post(topic_id, user_id, attrs) |> keep(state)
   end
 
-  def handle_call({:fetch_user, id}, _from, board) do
-    {:reply, Board.fetch_user(board, id), board}
+  # A change that worked is saved before the caller hears about it, so the caller
+  # can read it straight away. One that failed leaves everything alone.
+  defp keep({:ok, record, board}, state) do
+    {changes, board} = Board.take_changes(board)
+    :ok = Store.put(state.table, changes)
+
+    {:reply, {:ok, record}, %{state | board: board}}
   end
 
-  def handle_call({:fetch_forum, id}, _from, board) do
-    {:reply, Board.fetch_forum(board, id), board}
-  end
-
-  def handle_call({:fetch_topic, id}, _from, board) do
-    {:reply, Board.fetch_topic(board, id), board}
-  end
-
-  def handle_call(:list_forums, _from, board) do
-    {:reply, Board.list_forums(board), board}
-  end
-
-  def handle_call({:list_topics, forum_id}, _from, board) do
-    {:reply, Board.list_topics(board, forum_id), board}
-  end
-
-  def handle_call({:list_posts, topic_id}, _from, board) do
-    {:reply, Board.list_posts(board, topic_id), board}
-  end
-
-  # A change that worked replaces the board. One that failed leaves it alone.
-  defp keep({:ok, record, board}, _old_board), do: {:reply, {:ok, record}, board}
-  defp keep({:error, reason}, board), do: {:reply, {:error, reason}, board}
+  defp keep({:error, reason}, state), do: {:reply, {:error, reason}, state}
 end

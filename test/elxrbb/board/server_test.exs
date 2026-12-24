@@ -1,10 +1,13 @@
 defmodule ElxrBB.Board.ServerTest do
   use ExUnit.Case, async: true
 
-  alias ElxrBB.Board.Server
+  alias ElxrBB.Board.{Server, Store}
 
-  setup do
-    server = start_supervised!(Server)
+  # Every test has its own name, and so its own server and table.
+  setup %{test: server} do
+    start_supervised!({Store, server})
+    start_supervised!({Server, server})
+
     {:ok, ada} = Server.create_user(server, %{username: "ada"})
     {:ok, forum} = Server.create_forum(server, %{name: "Elixir & OTP"})
     {:ok, topic} = Server.create_topic(server, forum.id, ada.id, %{title: "Hello", body: "First"})
@@ -26,6 +29,31 @@ defmodule ElxrBB.Board.ServerTest do
   test "a change that fails leaves the board as it was", %{server: server, forum: forum} do
     assert Server.create_forum(server, %{name: ""}) == {:error, [name: "is required"]}
     assert Server.list_forums(server) == [forum]
+  end
+
+  test "a new server carries on from what the last one saved", context do
+    %{server: server, ada: ada, forum: forum, topic: topic} = context
+    posts = Server.list_posts(server, topic.id)
+
+    :ok = stop_supervised!(Server)
+    start_supervised!({Server, server})
+
+    assert Server.list_posts(server, topic.id) == posts
+
+    assert Server.create_user(server, %{username: "ada"}) ==
+             {:error, [username: "has already been taken"]}
+
+    assert {:ok, reply} = Server.create_post(server, topic.id, ada.id, %{body: "Still here"})
+    assert reply.id > List.last(posts).id
+    assert [%{last_post_id: id}] = Server.list_topics(server, forum.id)
+    assert id == reply.id
+  end
+
+  test "reading does not wait for the server", %{server: server, forum: forum} do
+    :sys.suspend(server)
+    assert Server.list_forums(server) == [forum]
+    assert Server.fetch_topic(server, 999) == {:error, {:not_found, :topic}}
+    :sys.resume(server)
   end
 
   test "replies sent at the same moment are all kept", context do

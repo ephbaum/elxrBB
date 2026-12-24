@@ -27,6 +27,17 @@ defmodule ElxrBB.BoardTest do
              {:error, [name: "has already been taken"]}
   end
 
+  test "a board can be rebuilt from its changes", %{board: board, ada: ada, forum: forum} do
+    {:ok, _topic, board} =
+      Board.create_topic(board, forum.id, ada.id, %{title: "Hello", body: "World"})
+
+    {records, board} = Board.take_changes(board)
+
+    assert length(records) == 4
+    assert Board.from_records(records) == board
+    assert Board.take_changes(board) == {[], board}
+  end
+
   describe "create_topic/4" do
     test "stores the topic with its opening post", %{board: board, ada: ada, forum: forum} do
       attrs = %{title: "Why processes?", body: "Because failure is local."}

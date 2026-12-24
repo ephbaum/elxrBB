@@ -5,11 +5,14 @@ defmodule ElxrBB.Board do
   Every function takes a board and returns a result. The ones that change
   something return `{:ok, record, board}`, where `board` is a new value; the
   board that was passed in is untouched.
+
+  A board also remembers which records changed. Whoever saves them elsewhere calls
+  `take_changes/1` to collect them, and `from_records/1` to rebuild the board.
   """
 
   alias ElxrBB.Board.{Forum, Post, Topic, User, Validation}
 
-  defstruct next_id: 1, users: %{}, forums: %{}, topics: %{}, posts: %{}
+  defstruct next_id: 1, users: %{}, forums: %{}, topics: %{}, posts: %{}, changes: %{}
 
   @type id :: pos_integer()
   @type kind :: :user | :forum | :topic
@@ -18,8 +21,10 @@ defmodule ElxrBB.Board do
           users: %{id() => User.t()},
           forums: %{id() => Forum.t()},
           topics: %{id() => Topic.t()},
-          posts: %{id() => Post.t()}
+          posts: %{id() => Post.t()},
+          changes: %{id() => board_record()}
         }
+  @type board_record :: User.t() | Forum.t() | Topic.t() | Post.t()
   @type not_found :: {:error, {:not_found, kind()}}
   @type invalid :: {:error, Validation.errors()}
 
@@ -27,12 +32,25 @@ defmodule ElxrBB.Board do
   @spec new() :: t()
   def new, do: %__MODULE__{}
 
+  @doc "Builds a board from records that were saved earlier, in any order."
+  @spec from_records([board_record()]) :: t()
+  def from_records(records) do
+    board = Enum.reduce(records, new(), &put(&2, &1))
+    last_id = records |> Enum.map(& &1.id) |> Enum.max(fn -> 0 end)
+
+    %{board | next_id: last_id + 1, changes: %{}}
+  end
+
+  @doc "Returns the records that changed since the last call, and forgets them."
+  @spec take_changes(t()) :: {[board_record()], t()}
+  def take_changes(board), do: {Map.values(board.changes), %{board | changes: %{}}}
+
   @doc "Adds a user. Usernames that differ only by case count as the same name."
   @spec create_user(t(), map()) :: {:ok, User.t(), t()} | invalid()
   def create_user(board, attrs) do
     with {:ok, user} <- User.new(attrs),
          :ok <- ensure_username_free(board, user.username) do
-      {user, board} = insert(board, :users, user)
+      {user, board} = insert(board, user)
       {:ok, user, board}
     end
   end
@@ -42,7 +60,7 @@ defmodule ElxrBB.Board do
   def create_forum(board, attrs) do
     with {:ok, forum} <- Forum.new(attrs),
          :ok <- ensure_slug_free(board, forum.slug) do
-      {forum, board} = insert(board, :forums, forum)
+      {forum, board} = insert(board, forum)
       {:ok, forum, board}
     end
   end
@@ -58,7 +76,7 @@ defmodule ElxrBB.Board do
          {:ok, _user} <- fetch_user(board, user_id),
          {:ok, topic} <- Topic.new(attrs),
          {:ok, post} <- Post.new(attrs) do
-      {topic, board} = insert(board, :topics, %{topic | forum_id: forum_id, user_id: user_id})
+      {topic, board} = insert(board, %{topic | forum_id: forum_id, user_id: user_id})
       {post, board} = add_post(board, topic, user_id, post)
       {:ok, %{topic | last_post_id: post.id}, board}
     end
@@ -96,8 +114,12 @@ defmodule ElxrBB.Board do
     board.topics
     |> Map.values()
     |> Enum.filter(&(&1.forum_id == forum_id))
-    |> Enum.sort_by(& &1.last_post_id, :desc)
+    |> sort_topics()
   end
+
+  @doc "Puts the most recently posted in topic first."
+  @spec sort_topics([Topic.t()]) :: [Topic.t()]
+  def sort_topics(topics), do: Enum.sort_by(topics, & &1.last_post_id, :desc)
 
   @doc "Lists a topic's posts, oldest first."
   @spec list_posts(t(), id()) :: [Post.t()]
@@ -115,22 +137,26 @@ defmodule ElxrBB.Board do
     end
   end
 
-  defp insert(board, key, record) do
+  defp insert(board, record) do
     record = %{record | id: board.next_id, inserted_at: DateTime.utc_now()}
-
-    board =
-      board
-      |> Map.update!(key, &Map.put(&1, record.id, record))
-      |> Map.update!(:next_id, &(&1 + 1))
-
-    {record, board}
+    {record, put(%{board | next_id: board.next_id + 1}, record)}
   end
 
-  defp add_post(board, topic, user_id, post) do
-    {post, board} = insert(board, :posts, %{post | topic_id: topic.id, user_id: user_id})
-    topic = %{topic | last_post_id: post.id}
+  # Every change to a board goes through here, so none can be missed.
+  defp put(board, record) do
+    board
+    |> Map.update!(key(record), &Map.put(&1, record.id, record))
+    |> Map.update!(:changes, &Map.put(&1, record.id, record))
+  end
 
-    {post, %{board | topics: Map.put(board.topics, topic.id, topic)}}
+  defp key(%User{}), do: :users
+  defp key(%Forum{}), do: :forums
+  defp key(%Topic{}), do: :topics
+  defp key(%Post{}), do: :posts
+
+  defp add_post(board, topic, user_id, post) do
+    {post, board} = insert(board, %{post | topic_id: topic.id, user_id: user_id})
+    {post, put(board, %{topic | last_post_id: post.id})}
   end
 
   defp ensure_username_free(board, username) do
