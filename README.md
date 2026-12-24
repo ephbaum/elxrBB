@@ -10,8 +10,9 @@ produces exactly that commit.
 
 ## Where it stands
 
-Lessons 1 and 2 are done. The board is a pure data structure with users, forums,
-topics and replies. It has no server, web pages or database yet.
+Lessons 1 to 3 are done. The board has users, forums, topics and replies. Its
+rules are plain functions, and one process holds the current board. Nothing is
+saved yet: when that process stops, the board is gone. There are no web pages.
 
 ## Run it
 
@@ -24,15 +25,16 @@ $ iex -S mix
 ```
 
 ```elixir
-alias ElxrBB.Board
+alias ElxrBB.Board.Server
 
-{:ok, ada, board} = Board.create_user(Board.new(), %{username: "ada"})
-{:ok, forum, board} = Board.create_forum(board, %{name: "Elixir & OTP"})
+{:ok, server} = Server.start_link()
+{:ok, ada} = Server.create_user(server, %{username: "ada"})
+{:ok, forum} = Server.create_forum(server, %{name: "Elixir & OTP"})
 
-{:ok, topic, board} =
-  Board.create_topic(board, forum.id, ada.id, %{title: "Hello", body: "First post"})
+{:ok, topic} =
+  Server.create_topic(server, forum.id, ada.id, %{title: "Hello", body: "First post"})
 
-Board.list_posts(board, topic.id)
+Server.list_posts(server, topic.id)
 ```
 
 ## History

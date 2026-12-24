@@ -5,12 +5,16 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
+- Lesson 3: a process that holds the board and takes one change at a time
 - Lesson 2: the board as plain data, with users, forums, topics and replies
 - Lesson 1: the project, URL slugs, `mix check` and CI
 - The GPL-3.0 license text, which the README had always referred to
 
 ### Changed
 - Restarted from plain Elixir and OTP, with Phoenix to follow in lesson 9
+
+### Fixed
+- A title that is not valid UTF-8 is now an error instead of a crash
 
 ## [2023-04-09] - Original Project
 

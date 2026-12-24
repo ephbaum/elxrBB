@@ -38,7 +38,7 @@ defmodule ElxrBB.Board.Validation do
 
     cond do
       blank?(value) -> []
-      not is_binary(value) -> [{field, "must be text"}]
+      not text?(value) -> [{field, "must be text"}]
       String.length(value) < min -> [{field, "must be at least #{min} characters"}]
       String.length(value) > max -> [{field, "must be at most #{max} characters"}]
       true -> []
@@ -72,4 +72,6 @@ defmodule ElxrBB.Board.Validation do
   defp trim(value), do: value
 
   defp blank?(value), do: value in [nil, ""]
+
+  defp text?(value), do: is_binary(value) and String.valid?(value)
 end

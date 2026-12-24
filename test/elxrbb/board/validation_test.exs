@@ -27,6 +27,7 @@ defmodule ElxrBB.Board.ValidationTest do
 
   test "a value that is not text is an error, not a crash" do
     assert User.new(%{username: 42}) == {:error, [username: "must be text"]}
+    assert Topic.new(%{title: <<255, 255, 255>>}) == {:error, [title: "must be text"]}
   end
 
   test "a username cannot smuggle in a second line" do
