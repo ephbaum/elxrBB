@@ -13,7 +13,7 @@ defmodule ElxrBB.Board.ConcurrencyTest do
   setup do
     on_exit(fn ->
       Sandbox.unboxed_run(Repo, fn ->
-        Enum.each([Post, Topic, Forum, User], &Repo.delete_all/1)
+        Enum.each([Oban.Job, Post, Topic, Forum, User], &Repo.delete_all/1)
       end)
     end)
 

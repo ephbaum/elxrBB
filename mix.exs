@@ -52,6 +52,8 @@ defmodule ElxrBB.MixProject do
       {:bandit, "~> 1.5"},
       {:ecto_sql, "~> 3.13"},
       {:postgrex, "~> 0.20"},
+      {:oban, "~> 2.24"},
+      {:req, "~> 0.7"},
       {:lazy_html, "~> 0.1", only: :test}
     ]
   end

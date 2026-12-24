@@ -12,6 +12,8 @@ defmodule ElxrBB.DataCase do
 
   using do
     quote do
+      use Oban.Testing, repo: ElxrBB.Repo
+
       import ElxrBB.DataCase
     end
   end

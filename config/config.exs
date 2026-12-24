@@ -2,6 +2,14 @@ import Config
 
 config :elxrbb, ecto_repos: [ElxrBB.Repo]
 
+# Jobs are kept in the database. Finished ones are deleted after a week, and a job
+# whose server disappeared while it ran is started again.
+config :elxrbb, Oban,
+  repo: ElxrBB.Repo,
+  queues: [chat: 1],
+  pruner: [max_age: {7, :days}],
+  lifeline: [rescue_after: {5, :minutes}]
+
 config :elxrbb, ElxrBBWeb.Endpoint,
   adapter: Bandit.PhoenixAdapter,
   url: [host: "localhost"],

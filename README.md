@@ -10,12 +10,14 @@ produces exactly that commit.
 
 ## Where it stands
 
-Lessons 1 to 10 are done. You can browse the forum, and it updates while you watch.
+Lessons 1 to 11 are done. You can browse the forum, and it updates while you watch.
 Visitors cannot write yet, so users, topics and replies are made from `iex`.
 
 - PostgreSQL holds the board. Its constraints, transactions and row locks keep the
   data right when many people write at once.
 - Each change is announced as an event, on every connected node, after it is saved.
+- Work that must not be lost is an Oban job, saved in the same transaction as the
+  change. Set `CHAT_URL` to a Slack webhook to post each new topic to a channel.
 - Each open page is a process that listens for events and counts as someone online.
 - Post counts are always right. View counts are saved in batches.
 

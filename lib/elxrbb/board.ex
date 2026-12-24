@@ -2,8 +2,8 @@ defmodule ElxrBB.Board do
   @moduledoc """
   The bulletin board: every change that can be made to it, and every way to read it.
 
-  A change runs in a database transaction. When it has been saved, `ElxrBB.Events`
-  announces it.
+  A change runs in a database transaction, together with the jobs that it leads to.
+  When it has been saved, `ElxrBB.Events` announces it.
   """
 
   import Ecto.Query
@@ -24,17 +24,21 @@ defmodule ElxrBB.Board do
   @doc "Adds a user. Usernames that differ only by case count as the same name."
   @spec create_user(map()) :: {:ok, User.t()} | invalid()
   def create_user(attrs) do
-    with {:ok, user} <- %User{} |> User.changeset(attrs) |> Repo.insert() do
-      announce(:user_joined, user, user)
-    end
+    change(:user_joined, fn ->
+      with {:ok, user} <- %User{} |> User.changeset(attrs) |> Repo.insert() do
+        {:ok, {user, user}}
+      end
+    end)
   end
 
   @doc "Adds a forum. Names that produce the same slug count as the same name."
   @spec create_forum(map()) :: {:ok, Forum.t()} | invalid()
   def create_forum(attrs) do
-    with {:ok, forum} <- %Forum{} |> Forum.changeset(attrs) |> Repo.insert() do
-      announce(:forum_created, nil, forum)
-    end
+    change(:forum_created, fn ->
+      with {:ok, forum} <- %Forum{} |> Forum.changeset(attrs) |> Repo.insert() do
+        {:ok, {nil, forum}}
+      end
+    end)
   end
 
   @doc """
@@ -44,11 +48,13 @@ defmodule ElxrBB.Board do
   """
   @spec create_topic(id(), id(), map()) :: {:ok, Topic.t()} | invalid() | not_found()
   def create_topic(forum_id, user_id, attrs) do
-    with {:ok, _forum} <- fetch_forum(forum_id),
-         {:ok, user} <- fetch_user(user_id),
-         {:ok, topic} <- Repo.transact(fn -> insert_topic(forum_id, user, attrs) end) do
-      announce(:topic_started, user, topic)
-    end
+    change(:topic_started, fn ->
+      with {:ok, _forum} <- fetch_forum(forum_id),
+           {:ok, user} <- fetch_user(user_id),
+           {:ok, topic} <- insert_topic(forum_id, user, attrs) do
+        {:ok, {user, topic}}
+      end
+    end)
   end
 
   defp insert_topic(forum_id, user, attrs) do
@@ -68,11 +74,13 @@ defmodule ElxrBB.Board do
   """
   @spec create_post(id(), id(), map()) :: {:ok, Post.t()} | invalid() | not_found()
   def create_post(topic_id, user_id, attrs) do
-    with {:ok, topic} <- fetch_topic(topic_id),
-         {:ok, user} <- fetch_user(user_id),
-         {:ok, post} <- Repo.transact(fn -> insert_post(topic, user, attrs) end) do
-      announce(:reply_posted, user, post)
-    end
+    change(:reply_posted, fn ->
+      with {:ok, topic} <- fetch_topic(topic_id),
+           {:ok, user} <- fetch_user(user_id),
+           {:ok, post} <- insert_post(topic, user, attrs) do
+        {:ok, {user, post}}
+      end
+    end)
   end
 
   # The post and the numbers on its topic change together, or not at all. Two replies
@@ -111,29 +119,24 @@ defmodule ElxrBB.Board do
   @spec edit_post(id(), id(), map()) ::
           {:ok, Post.t()} | invalid() | not_found() | not_allowed()
   def edit_post(post_id, user_id, attrs) do
-    result =
-      Repo.transact(fn ->
-        with {:ok, post} <- lock_own_post(post_id, user_id) do
-          post |> Post.edit(attrs) |> Repo.update()
-        end
-      end)
-
-    with {:ok, post} <- result, do: announce(:post_edited, post.user, post)
+    change(:post_edited, fn ->
+      with {:ok, post} <- lock_own_post(post_id, user_id),
+           {:ok, post} <- post |> Post.edit(attrs) |> Repo.update() do
+        {:ok, {post.user, post}}
+      end
+    end)
   end
 
   @doc "Deletes a post, leaving its place in the topic. Only its author may do this."
   @spec delete_post(id(), id()) :: {:ok, Post.t()} | not_found() | not_allowed()
   def delete_post(post_id, user_id) do
-    result =
-      Repo.transact(fn ->
-        with {:ok, post} <- lock_own_post(post_id, user_id),
-             {:ok, post} <- post |> Post.delete() |> Repo.update() do
-          Repo.update_all(from(t in Topic, where: t.id == ^post.topic_id), inc: [post_count: -1])
-          {:ok, Post.redact(post)}
-        end
-      end)
-
-    with {:ok, post} <- result, do: announce(:post_deleted, post.user, post)
+    change(:post_deleted, fn ->
+      with {:ok, post} <- lock_own_post(post_id, user_id),
+           {:ok, post} <- post |> Post.delete() |> Repo.update() do
+        Repo.update_all(from(t in Topic, where: t.id == ^post.topic_id), inc: [post_count: -1])
+        {:ok, {post.user, Post.redact(post)}}
+      end
+    end)
   end
 
   # Nobody else can change the post until this transaction ends. Without the lock,
@@ -217,14 +220,31 @@ defmodule ElxrBB.Board do
     |> Enum.map(&Post.redact/1)
   end
 
-  ## Announcing
+  ## Saving and announcing
 
-  # Call this after the transaction, never inside it. Until the change is committed,
-  # nobody else can see it.
-  defp announce(type, actor, record) do
+  # Every change goes through here. `fun` makes the change, and returns who did it
+  # and what it happened to. The jobs are saved with it. Open pages hear about it
+  # after the commit, because until then nobody else can see it.
+  defp change(type, fun) do
+    result =
+      Repo.transact(fn ->
+        with {:ok, {actor, record}} <- fun.() do
+          event = event(type, actor, record)
+          Events.enqueue(event)
+          {:ok, event}
+        end
+      end)
+
+    with {:ok, event} <- result do
+      Events.publish(:board, event)
+      {:ok, event.record}
+    end
+  end
+
+  defp event(type, actor, record) do
     {forum_id, topic_id} = location(record)
 
-    Events.publish(:board, %Event{
+    %Event{
       type: type,
       record: record,
       at: DateTime.utc_now(),
@@ -232,9 +252,7 @@ defmodule ElxrBB.Board do
       actor: actor,
       forum_id: forum_id,
       topic_id: topic_id
-    })
-
-    {:ok, record}
+    }
   end
 
   defp location(%User{}), do: {nil, nil}

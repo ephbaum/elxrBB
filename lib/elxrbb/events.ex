@@ -6,11 +6,17 @@ defmodule ElxrBB.Events do
   `ElxrBB.Board.Event`. It can listen to a whole board (`:all`), to one forum
   (`{:forum, id}`) or to one topic (`{:topic, id}`).
 
-  Nothing is stored. A process hears only what happens while it is subscribed, so
-  subscribe first and read the board second.
+  A process hears only what happens while it is subscribed, so subscribe first and
+  read the board second.
+
+  Work that must not be lost is a job instead. `enqueue/1` saves one for each worker
+  in `@workers` that wants the event, in the same transaction as the change.
   """
 
   alias ElxrBB.Board.Event
+
+  # Each worker, and the types of event that it wants.
+  @workers [{ElxrBB.ChatRoom, [:topic_started]}]
 
   @type channel :: :all | {:forum, pos_integer()} | {:topic, pos_integer()}
 
@@ -29,6 +35,30 @@ defmodule ElxrBB.Events do
   def unsubscribe(board, channel \\ :all) do
     _ = :pg.leave(__MODULE__, {board, channel}, self())
     :ok
+  end
+
+  @doc """
+  Saves the jobs that `event` leads to. Call this inside the transaction that makes
+  the change, so that both are saved or neither is.
+  """
+  @spec enqueue(Event.t()) :: :ok
+  def enqueue(%Event{} = event) do
+    jobs = for {worker, types} <- @workers, event.type in types, do: worker.new(args(event))
+    Oban.insert_all(jobs)
+    :ok
+  end
+
+  # A job is stored as JSON and may run much later. It gets ids, and looks up the
+  # records when it runs.
+  defp args(event) do
+    %{
+      type: event.type,
+      at: event.at,
+      record_id: event.record.id,
+      actor_id: event.actor_id,
+      forum_id: event.forum_id,
+      topic_id: event.topic_id
+    }
   end
 
   @doc "Sends `event` once to each process that listens to any of its channels."

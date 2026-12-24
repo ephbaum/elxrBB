@@ -10,6 +10,7 @@ defmodule ElxrBB.Application do
     children = [
       ElxrBB.Repo,
       {ElxrBB.Board.Supervisor, :board},
+      {Oban, Application.fetch_env!(:elxrbb, Oban)},
       {Phoenix.PubSub, name: ElxrBB.PubSub},
       ElxrBBWeb.Endpoint
     ]

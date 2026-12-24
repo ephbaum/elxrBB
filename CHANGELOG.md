@@ -5,6 +5,7 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
+- Lesson 11: jobs that are saved with the change, and new topics posted to a chat room
 - Lesson 10: the board in PostgreSQL, shared by every node
 - Lesson 9: live web pages for forums and topics, with Phoenix LiveView
 - Lesson 8: exact post counts, and view counts that are saved in batches

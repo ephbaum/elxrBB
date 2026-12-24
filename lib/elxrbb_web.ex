@@ -3,7 +3,7 @@ defmodule ElxrBBWeb do
   The setup that the web modules share.
 
   `use ElxrBBWeb, :live_view` is short for the lines in `live_view/0` below, and in
-  the same way for `:router` and `:html`.
+  the same way for `:router`, `:html` and `:verified_routes`.
   """
 
   def router do
@@ -35,7 +35,7 @@ defmodule ElxrBBWeb do
     end
   end
 
-  defp verified_routes do
+  def verified_routes do
     quote do
       use Phoenix.VerifiedRoutes,
         endpoint: ElxrBBWeb.Endpoint,
