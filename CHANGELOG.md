@@ -5,6 +5,7 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
+- Lesson 7: who is online, across every connected node
 - Lesson 6: events that reach every connected node, and a list of recent activity
 - Lesson 5: replies to replies, editing, and deletion that keeps the thread intact
 - Lesson 4: supervision, and an ETS table that outlives a crash of the board
