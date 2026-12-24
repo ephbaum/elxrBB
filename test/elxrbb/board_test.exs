@@ -1,0 +1,88 @@
+defmodule ElxrBB.BoardTest do
+  use ExUnit.Case, async: true
+
+  alias ElxrBB.Board
+
+  setup do
+    {:ok, ada, board} = Board.create_user(Board.new(), %{username: "ada"})
+    {:ok, forum, board} = Board.create_forum(board, %{name: "Elixir & OTP"})
+
+    %{board: board, ada: ada, forum: forum}
+  end
+
+  test "changing a board leaves the original alone", %{board: before} do
+    {:ok, _forum, later} = Board.create_forum(before, %{name: "Off topic"})
+
+    assert length(Board.list_forums(before)) == 1
+    assert length(Board.list_forums(later)) == 2
+  end
+
+  test "usernames are unique whatever their case", %{board: board} do
+    assert Board.create_user(board, %{username: "ADA"}) ==
+             {:error, [username: "has already been taken"]}
+  end
+
+  test "forum names are unique once they become slugs", %{board: board} do
+    assert Board.create_forum(board, %{name: "elixir, otp!"}) ==
+             {:error, [name: "has already been taken"]}
+  end
+
+  describe "create_topic/4" do
+    test "stores the topic with its opening post", %{board: board, ada: ada, forum: forum} do
+      attrs = %{title: "Why processes?", body: "Because failure is local."}
+      assert {:ok, topic, board} = Board.create_topic(board, forum.id, ada.id, attrs)
+
+      assert topic.slug == "why-processes"
+      assert [post] = Board.list_posts(board, topic.id)
+      assert post.body == "Because failure is local."
+      assert post.user_id == ada.id
+      assert topic.last_post_id == post.id
+      assert Board.fetch_topic(board, topic.id) == {:ok, topic}
+    end
+
+    test "refuses a topic with no opening post", %{board: board, ada: ada, forum: forum} do
+      assert Board.create_topic(board, forum.id, ada.id, %{title: "Empty"}) ==
+               {:error, [body: "is required"]}
+    end
+
+    test "needs a real forum and a real author", %{board: board, ada: ada, forum: forum} do
+      attrs = %{title: "Hello", body: "World"}
+
+      assert Board.create_topic(board, 999, ada.id, attrs) == {:error, {:not_found, :forum}}
+      assert Board.create_topic(board, forum.id, 999, attrs) == {:error, {:not_found, :user}}
+    end
+  end
+
+  describe "create_post/4" do
+    setup %{board: board, ada: ada, forum: forum} do
+      {:ok, first, board} =
+        Board.create_topic(board, forum.id, ada.id, %{title: "First", body: "1"})
+
+      {:ok, second, board} =
+        Board.create_topic(board, forum.id, ada.id, %{title: "Second", body: "2"})
+
+      %{board: board, first: first, second: second}
+    end
+
+    test "lists posts oldest first", %{board: board, ada: ada, first: topic} do
+      {:ok, _post, board} = Board.create_post(board, topic.id, ada.id, %{body: "reply"})
+
+      assert board |> Board.list_posts(topic.id) |> Enum.map(& &1.body) == ["1", "reply"]
+    end
+
+    test "moves the topic to the top of its forum", context do
+      %{board: board, ada: ada, forum: forum, first: first, second: second} = context
+      assert board |> Board.list_topics(forum.id) |> Enum.map(& &1.id) == [second.id, first.id]
+
+      {:ok, _post, board} = Board.create_post(board, first.id, ada.id, %{body: "bump"})
+      assert board |> Board.list_topics(forum.id) |> Enum.map(& &1.id) == [first.id, second.id]
+    end
+
+    test "needs a real topic and a real author", %{board: board, ada: ada, first: topic} do
+      assert Board.create_post(board, 999, ada.id, %{body: "x"}) == {:error, {:not_found, :topic}}
+
+      assert Board.create_post(board, topic.id, 999, %{body: "x"}) ==
+               {:error, {:not_found, :user}}
+    end
+  end
+end
