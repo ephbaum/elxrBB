@@ -142,6 +142,23 @@ defmodule ElxrBB.Accounts do
     DateTime.diff(DateTime.utc_now(), session.inserted_at, :minute) < @recent_minutes
   end
 
+  ## Preferences
+
+  @spec set_preferences(Account.t(), map()) ::
+          {:ok, Account.t()} | {:error, Ecto.Changeset.t()}
+  def set_preferences(account, attrs) do
+    account |> Account.preferences(attrs) |> Repo.update()
+  end
+
+  @doc "Finds the address for emails about replies, unless the member turned them off."
+  @spec reply_address(pos_integer()) :: {:ok, String.t()} | :none
+  def reply_address(user_id) do
+    case Repo.get_by(Account, user_id: user_id, email_replies: true) do
+      nil -> :none
+      account -> {:ok, account.email}
+    end
+  end
+
   ## Sessions
 
   defp create_session(account) do

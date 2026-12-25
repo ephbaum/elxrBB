@@ -53,3 +53,4 @@ main form > button { margin-top: 0.75rem; }
 .actions button { font-size: 0.875rem; padding: 0.1rem 0.5rem; }
 .error { color: light-dark(#a3182a, #ff9aa5); margin: 0.25rem 0 0; }
 .flash { border: 1px solid var(--line); padding: 0.5rem 0.75rem; }
+.check input { width: auto; }

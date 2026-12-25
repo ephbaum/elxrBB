@@ -28,14 +28,33 @@ defmodule ElxrBBWeb.SettingsLive do
     end
   end
 
+  def handle_event("set_preferences", %{"account" => params}, socket) do
+    {:ok, account} = Accounts.set_preferences(socket.assigns.current_account, params)
+    socket = put_flash(socket, :info, "Saved.")
+    {:noreply, assign(socket, current_account: account)}
+  end
+
   defp empty_form, do: to_form(%{}, as: "account")
 
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.app flash={@flash} online={@online} account={@current_account}>
+    <Layouts.app flash={@flash} online={@online} account={@current_account} unread={@unread}>
       <h1>Settings</h1>
       <p>You sign in with {@current_account.email}.</p>
+
+      <h2>Email</h2>
+      <.form for={%{}} id="preferences-form" phx-change="set_preferences">
+        <label class="check">
+          <input type="hidden" name="account[email_replies]" value="false" />
+          <input
+            type="checkbox"
+            name="account[email_replies]"
+            value="true"
+            checked={@current_account.email_replies}
+          /> Email me about replies that I have not seen after ten minutes
+        </label>
+      </.form>
 
       <h2>Password</h2>
       <p :if={!@recent}>

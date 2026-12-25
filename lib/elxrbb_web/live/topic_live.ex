@@ -3,7 +3,7 @@ defmodule ElxrBBWeb.TopicLive do
 
   use ElxrBBWeb, :live_view
 
-  alias ElxrBB.{Board, Events}
+  alias ElxrBB.{Board, Events, Notifications}
   alias ElxrBB.Board.{Thread, Views}
   alias ElxrBBWeb.{NotFoundError, Online, Param}
   alias Phoenix.LiveView.JS
@@ -15,7 +15,10 @@ defmodule ElxrBBWeb.TopicLive do
 
     case Board.fetch_topic(id) do
       {:ok, topic} ->
-        if connected?(socket), do: Views.add(id)
+        if connected?(socket) do
+          Views.add(id)
+          mark_read(socket.assigns.current_account, id)
+        end
 
         socket =
           socket
@@ -36,6 +39,9 @@ defmodule ElxrBBWeb.TopicLive do
   def handle_info({:event, event}, socket) do
     {:noreply, socket |> assign(news: describe(event)) |> load()}
   end
+
+  defp mark_read(nil, _topic_id), do: :ok
+  defp mark_read(account, id), do: Notifications.mark_read(account.user_id, topic_id: id)
 
   # A page without a form can still send events. This is the check that counts.
   @impl true
@@ -118,7 +124,7 @@ defmodule ElxrBBWeb.TopicLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.app flash={@flash} online={@online} account={@current_account}>
+    <Layouts.app flash={@flash} online={@online} account={@current_account} unread={@unread}>
       <h1>{@topic.title}</h1>
       <p class="meta" id="readers">{@readers} reading this now</p>
       <.threads threads={@threads} user_id={@current_account && @current_account.user_id} />

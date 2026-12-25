@@ -6,14 +6,16 @@ config :elxrbb, ecto_repos: [ElxrBB.Repo]
 # whose server disappeared while it ran is started again.
 config :elxrbb, Oban,
   repo: ElxrBB.Repo,
-  queues: [chat: 1, email: 5, cleanup: 1],
+  queues: [chat: 1, email: 5, cleanup: 1, notifications: 5],
   cron: [crontab: [{"@daily", ElxrBB.Accounts.Cleanup}]],
   pruner: [max_age: {7, :days}],
   lifeline: [rescue_after: {5, :minutes}]
 
 # Emails are kept in memory, to read at /dev/mailbox.
-config :elxrbb, ElxrBB.Mailer, adapter: Swoosh.Adapters.Local
-config :elxrbb, ElxrBB.Accounts.SignInEmail, from: {"elxrBB", "forum@localhost"}
+config :elxrbb, ElxrBB.Mailer,
+  adapter: Swoosh.Adapters.Local,
+  from: {"elxrBB", "forum@localhost"}
+
 config :swoosh, :api_client, Swoosh.ApiClient.Req
 
 config :elxrbb, ElxrBBWeb.Endpoint,

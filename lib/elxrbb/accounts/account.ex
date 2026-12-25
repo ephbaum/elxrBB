@@ -17,6 +17,7 @@ defmodule ElxrBB.Accounts.Account do
     field :email, :string
     field :password, :string, virtual: true, redact: true
     field :password_hash, :string, redact: true
+    field :email_replies, :boolean, default: true
     timestamps(type: :utc_datetime_usec, updated_at: false)
   end
 
@@ -45,6 +46,12 @@ defmodule ElxrBB.Accounts.Account do
     |> validate_required([:password])
     |> validate_length(:password, min: 12, max: 200)
     |> hash_password()
+  end
+
+  @doc "Checks a change to what the member wants to be told."
+  @spec preferences(t(), map()) :: Ecto.Changeset.t()
+  def preferences(account, attrs) do
+    account |> cast(attrs, [:email_replies]) |> validate_required([:email_replies])
   end
 
   @doc "Returns an address in the form that the database keeps."

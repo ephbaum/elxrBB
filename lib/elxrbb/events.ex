@@ -16,7 +16,10 @@ defmodule ElxrBB.Events do
   alias ElxrBB.Board.Event
 
   # Each worker, and the types of event that it wants.
-  @workers [{ElxrBB.ChatRoom, [:topic_started]}]
+  @workers [
+    {ElxrBB.ChatRoom, [:topic_started]},
+    {ElxrBB.Notifications.ReplyWorker, [:reply_posted]}
+  ]
 
   @type channel :: :all | {:forum, pos_integer()} | {:topic, pos_integer()}
 
