@@ -4,7 +4,7 @@ defmodule ElxrBB.Board.ConcurrencyTest do
   import Ecto.Query
 
   alias Ecto.Adapters.SQL.Sandbox
-  alias ElxrBB.Board
+  alias ElxrBB.{Accounts, Board}
   alias ElxrBB.Board.{Forum, Post, Topic, User}
   alias ElxrBB.Repo
 
@@ -13,7 +13,7 @@ defmodule ElxrBB.Board.ConcurrencyTest do
   setup do
     on_exit(fn ->
       Sandbox.unboxed_run(Repo, fn ->
-        Enum.each([Oban.Job, Post, Topic, Forum, User], &Repo.delete_all/1)
+        Enum.each([Oban.Job, Post, Topic, Forum, Accounts.Account, User], &Repo.delete_all/1)
       end)
     end)
 
@@ -44,6 +44,18 @@ defmodule ElxrBB.Board.ConcurrencyTest do
 
     assert Enum.count(results, &match?({:ok, _post}, &1)) == 1
     assert reload(topic).post_count == 0
+  end
+
+  test "a sign-in link works once, however fast you click" do
+    link =
+      Sandbox.unboxed_run(Repo, fn ->
+        link = Accounts.create_link("eve@example.com")
+        {:ok, _user} = Accounts.register(link, %{username: "eve"})
+        link
+      end)
+
+    results = at_once(20, fn _ -> Accounts.sign_in_with_link(link) end)
+    assert Enum.count(results, &match?({:ok, _token}, &1)) == 1
   end
 
   defp at_once(times, fun) do

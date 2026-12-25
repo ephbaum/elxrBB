@@ -6,6 +6,7 @@ defmodule ElxrBBWeb.TopicLive do
   alias ElxrBB.{Board, Events}
   alias ElxrBB.Board.{Thread, Views}
   alias ElxrBBWeb.{NotFoundError, Online, Param}
+  alias Phoenix.LiveView.JS
 
   @impl true
   def mount(%{"id" => param}, _session, socket) do
@@ -20,6 +21,8 @@ defmodule ElxrBBWeb.TopicLive do
           socket
           |> Online.enter({:topic, id})
           |> assign(topic: topic, page_title: topic.title, news: nil)
+          |> write(:topic)
+          |> assign(focus: false)
           |> load()
 
         {:ok, socket}
@@ -34,19 +37,106 @@ defmodule ElxrBBWeb.TopicLive do
     {:noreply, socket |> assign(news: describe(event)) |> load()}
   end
 
+  # A page without a form can still send events. This is the check that counts.
+  @impl true
+  def handle_event(_event, _params, %{assigns: %{current_account: nil}} = socket) do
+    {:noreply, socket}
+  end
+
+  def handle_event("reply", %{"id" => id}, socket), do: {:noreply, open(socket, :reply, id)}
+  def handle_event("edit", %{"id" => id}, socket), do: {:noreply, open(socket, :edit, id)}
+  def handle_event("cancel", _params, socket), do: {:noreply, write(socket, :topic)}
+
+  # Keeps what was typed, so that nothing is lost if the connection drops.
+  def handle_event("typing", %{"post" => params}, socket) do
+    {:noreply, fill(socket, params)}
+  end
+
+  def handle_event("save", %{"post" => params}, socket) do
+    case save(socket.assigns, params["body"]) do
+      {:ok, _post} ->
+        {:noreply, write(socket, :topic)}
+
+      {:error, %Ecto.Changeset{errors: errors}} ->
+        errors = Keyword.put_new(errors, :body, errors[:parent_id])
+        {:noreply, fill(socket, params, errors)}
+
+      {:error, _reason} ->
+        {:noreply, put_flash(socket, :error, "You cannot change that post.")}
+    end
+  end
+
+  def handle_event("delete", %{"id" => id}, socket) do
+    case Board.delete_post(Param.id!(id), socket.assigns.current_account.user_id) do
+      {:ok, _post} -> {:noreply, socket}
+      {:error, _reason} -> {:noreply, put_flash(socket, :error, "You cannot delete that post.")}
+    end
+  end
+
+  # Who is writing always comes from the session, and never from the browser.
+  defp save(%{writing: writing, topic: topic, current_account: %{user_id: me}}, body) do
+    case writing do
+      :topic -> Board.create_post(topic.id, me, %{body: body})
+      {:reply, post} -> Board.create_post(topic.id, me, %{body: body, parent_id: post.id})
+      {:edit, post} -> Board.edit_post(post.id, me, %{body: body})
+    end
+  end
+
+  defp open(socket, action, id) do
+    case Enum.find(socket.assigns.posts, &(to_string(&1.id) == id and &1.deleted_at == nil)) do
+      nil -> socket
+      post -> write(socket, {action, post})
+    end
+  end
+
+  # `writing` says what the form is for. With a new id, the browser sees a new field,
+  # and `focus` moves the cursor into it.
+  defp write(socket, writing) do
+    body = with {:edit, post} <- writing, do: post.body, else: (_ -> "")
+
+    form =
+      to_form(%{"body" => body}, as: "post", id: "post-#{System.unique_integer([:positive])}")
+
+    assign(socket, writing: writing, form: form, focus: true)
+  end
+
+  # The same form with other contents. It keeps its id, so the cursor stays in place.
+  defp fill(socket, params, errors \\ []) do
+    form = to_form(params, as: "post", id: socket.assigns.form.id, errors: errors)
+    assign(socket, form: form)
+  end
+
+  defp label(:topic), do: "Reply to the topic"
+  defp label({:reply, post}), do: "Reply to #{post.user.username}"
+  defp label({:edit, _post}), do: "Edit your post"
+
   defp load(socket) do
     posts = Board.list_posts(socket.assigns.topic.id)
-    assign(socket, threads: Thread.build(posts))
+    assign(socket, posts: posts, threads: Thread.build(posts))
   end
 
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.app online={@online}>
+    <Layouts.app flash={@flash} online={@online} account={@current_account}>
       <h1>{@topic.title}</h1>
       <p class="meta" id="readers">{@readers} reading this now</p>
-      <.threads threads={@threads} />
+      <.threads threads={@threads} user_id={@current_account && @current_account.user_id} />
       <p class="news" role="status">{@news}</p>
+
+      <p :if={!@current_account}><.link navigate={~p"/sign-in"}>Sign in</.link> to reply.</p>
+      <.form :if={@current_account} for={@form} id="write" phx-change="typing" phx-submit="save">
+        <.input
+          field={@form[:body]}
+          type="textarea"
+          label={label(@writing)}
+          rows="5"
+          required
+          phx-mounted={@focus && JS.focus()}
+        />
+        <button phx-disable-with="Saving…">Save</button>
+        <button :if={@writing != :topic} type="button" phx-click="cancel">Cancel</button>
+      </.form>
     </Layouts.app>
     """
   end

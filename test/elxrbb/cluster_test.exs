@@ -20,8 +20,8 @@ defmodule ElxrBB.ClusterTest do
       :peer.start_link(%{name: :second, host: ~c"127.0.0.1", args: [~c"-setcookie", cookie]})
 
     :ok = :erpc.call(node, :code, :add_paths, [:code.get_path()])
-    config = for app <- [:phoenix, :elxrbb], do: {app, Application.get_all_env(app)}
-    :ok = :erpc.call(node, Application, :put_all_env, [config])
+    config = for app <- [:phoenix, :swoosh, :elxrbb], do: {app, Application.get_all_env(app)}
+    :ok = :erpc.call(node, Application, :put_all_env, [config, [persistent: true]])
 
     # The second node saves for real, as a server would, and not in the sandbox.
     repo = :elxrbb |> Application.fetch_env!(Repo) |> Keyword.delete(:pool)

@@ -12,13 +12,41 @@ defmodule ElxrBBWeb.ForumLive do
     if connected?(socket), do: Events.subscribe(:board, {:forum, id})
 
     case Board.fetch_forum(id) do
-      {:ok, forum} -> {:ok, socket |> assign(forum: forum, page_title: forum.name) |> load()}
-      {:error, _reason} -> raise NotFoundError
+      {:ok, forum} ->
+        {:ok, socket |> assign(forum: forum, page_title: forum.name) |> start_form() |> load()}
+
+      {:error, _reason} ->
+        raise NotFoundError
     end
   end
 
   @impl true
   def handle_info({:event, _event}, socket), do: {:noreply, load(socket)}
+
+  # A page without a form can still send events. This is the check that counts.
+  @impl true
+  def handle_event(_event, _params, %{assigns: %{current_account: nil}} = socket) do
+    {:noreply, socket}
+  end
+
+  # Keeps what was typed, so that nothing is lost if the connection drops.
+  def handle_event("typing", %{"topic" => params}, socket) do
+    {:noreply, assign(socket, form: to_form(params, as: "topic"))}
+  end
+
+  def handle_event("create", %{"topic" => params}, socket) do
+    %{forum: forum, current_account: account} = socket.assigns
+
+    case Board.create_topic(forum.id, account.user_id, params) do
+      {:ok, topic} ->
+        {:noreply, push_navigate(socket, to: ~p"/topics/#{topic}")}
+
+      {:error, %Ecto.Changeset{errors: errors}} ->
+        {:noreply, assign(socket, form: to_form(params, as: "topic", errors: errors))}
+    end
+  end
+
+  defp start_form(socket), do: assign(socket, form: to_form(%{}, as: "topic"))
 
   defp load(socket) do
     assign(socket, topics: Board.list_topics(socket.assigns.forum.id))
@@ -27,7 +55,7 @@ defmodule ElxrBBWeb.ForumLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.app online={@online}>
+    <Layouts.app flash={@flash} online={@online} account={@current_account}>
       <h1>{@forum.name}</h1>
       <p :if={@forum.description}>{@forum.description}</p>
       <p :if={@topics == []}>There are no topics yet.</p>
@@ -42,6 +70,22 @@ defmodule ElxrBBWeb.ForumLive do
           </p>
         </li>
       </ul>
+
+      <section aria-labelledby="new-topic">
+        <h2 id="new-topic">Start a topic</h2>
+        <p :if={!@current_account}><.link navigate={~p"/sign-in"}>Sign in</.link> to write.</p>
+        <.form
+          :if={@current_account}
+          for={@form}
+          id="write"
+          phx-change="typing"
+          phx-submit="create"
+        >
+          <.input field={@form[:title]} label="Title" maxlength="200" required />
+          <.input field={@form[:body]} type="textarea" label="First post" rows="5" required />
+          <button phx-disable-with="Posting…">Post</button>
+        </.form>
+      </section>
     </Layouts.app>
     """
   end

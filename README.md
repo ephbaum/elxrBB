@@ -10,8 +10,9 @@ produces exactly that commit.
 
 ## Where it stands
 
-Lessons 1 to 11 are done. You can browse the forum, and it updates while you watch.
-Visitors cannot write yet, so users, topics and replies are made from `iex`.
+Lessons 1 to 12 are done. Anyone can read the forum, and it updates while you watch.
+Members sign in with a link sent by email, and can start topics, reply, and edit or
+delete their own posts. Forums are still made from `iex`.
 
 - PostgreSQL holds the board. Its constraints, transactions and row locks keep the
   data right when many people write at once.
@@ -33,7 +34,8 @@ $ mix check     # formatting, compiler warnings and all tests, including two nod
 $ iex -S mix phx.server
 ```
 
-Open <http://localhost:4000>, then try this in `iex`:
+Open <http://localhost:4000> and sign in with any address. The email with the link
+appears at <http://localhost:4000/dev/mailbox>. You can also try this in `iex`:
 
 ```elixir
 alias ElxrBB.Board

@@ -2,7 +2,8 @@ defmodule ElxrBBWeb.Online do
   @moduledoc """
   Makes every page count as present, and keeps `@online` and `@readers` up to date.
 
-  The router runs `on_mount/4` before each page's own `mount/3`.
+  The router runs `on_mount/4` before each page's own `mount/3`, and after
+  `ElxrBBWeb.Auth`, which says who the visitor is.
   """
 
   import Phoenix.Component, only: [assign: 2]
@@ -13,7 +14,7 @@ defmodule ElxrBBWeb.Online do
   def on_mount(:default, _params, _session, socket) do
     if connected?(socket) do
       Presence.watch()
-      Presence.enter(:board, nil)
+      Presence.enter(:board, user_id(socket))
     end
 
     socket =
@@ -27,9 +28,12 @@ defmodule ElxrBBWeb.Online do
 
   @doc "Also marks the page as being in `place`. `@readers` then counts the people there."
   def enter(socket, place) do
-    if connected?(socket), do: Presence.enter(:board, nil, place)
+    if connected?(socket), do: Presence.enter(:board, user_id(socket), place)
     socket |> assign(place: place) |> count_people()
   end
+
+  defp user_id(%{assigns: %{current_account: nil}}), do: nil
+  defp user_id(%{assigns: %{current_account: account}}), do: account.user_id
 
   # Someone came or went. The page itself does not need to see this message.
   defp handle_info({_ref, change, {_board, _place, _user_id}, _pids}, socket)
