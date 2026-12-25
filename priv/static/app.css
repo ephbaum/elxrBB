@@ -40,3 +40,16 @@ article { padding: 0.5rem 0; }
 .body { margin: 0; white-space: pre-line; }
 .deleted { color: var(--quiet); font-style: italic; margin: 0; }
 .news:not(:empty) { border-top: 1px solid var(--line); padding-top: 0.5rem; }
+
+header { align-items: center; gap: 1rem; }
+nav { display: flex; align-items: center; gap: 1rem; margin-left: auto; }
+form { margin: 1rem 0; }
+nav form { margin: 0; }
+label { display: block; margin-top: 0.75rem; }
+input, textarea, button { font: inherit; padding: 0.4rem 0.6rem; }
+input, textarea { box-sizing: border-box; width: 100%; }
+main form > button { margin-top: 0.75rem; }
+.actions { display: flex; gap: 0.5rem; margin: 0.25rem 0 0; }
+.actions button { font-size: 0.875rem; padding: 0.1rem 0.5rem; }
+.error { color: light-dark(#a3182a, #ff9aa5); margin: 0.25rem 0 0; }
+.flash { border: 1px solid var(--line); padding: 0.5rem 0.75rem; }

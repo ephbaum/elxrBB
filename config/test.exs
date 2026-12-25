@@ -18,6 +18,10 @@ config :elxrbb, ElxrBB.ChatRoom,
   url: "http://chat.test/secret",
   plug: {Req.Test, ElxrBB.ChatRoom}
 
+# Emails go to the test. Hashing a password is slow on purpose, but not here.
+config :elxrbb, ElxrBB.Mailer, adapter: Swoosh.Adapters.Test
+config :pbkdf2_elixir, rounds: 1
+
 # The tests call the endpoint directly, without opening a port.
 config :elxrbb, ElxrBBWeb.Endpoint,
   server: false,
