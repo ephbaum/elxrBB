@@ -10,10 +10,11 @@ produces exactly that commit.
 
 ## Where it stands
 
-Lessons 1 to 13 are done. Anyone can read the forum, and it updates while you watch.
+Lessons 1 to 14 are done. Anyone can read the forum, and it updates while you watch.
 Members sign in with a link sent by email, and can start topics, reply, and edit or
 delete their own posts. They are told about replies on every open page, and by email
-if they have not looked after ten minutes. Forums are still made from `iex`.
+if they have not looked after ten minutes. Moderators can remove posts, lock topics and
+suspend members, and the audit log keeps what they did.
 
 - PostgreSQL holds the board. Its constraints, transactions and row locks keep the
   data right when many people write at once.
@@ -36,15 +37,13 @@ $ iex -S mix phx.server
 ```
 
 Open <http://localhost:4000> and sign in with any address. The email with the link
-appears at <http://localhost:4000/dev/mailbox>. You can also try this in `iex`:
+appears at <http://localhost:4000/dev/mailbox>.
+
+A forum needs a first admin, who can then give roles to others. Make one in `iex`:
 
 ```elixir
-alias ElxrBB.Board
-
-{:ok, eve} = Board.create_user(%{username: "eve"})
-[forum | _] = Board.list_forums()
-{:ok, topic} = Board.create_topic(forum.id, eve.id, %{title: "Hello", body: "First post"})
-Board.create_post(topic.id, eve.id, %{body: "And a reply"})
+user = ElxrBB.Repo.get_by!(ElxrBB.Board.User, username: "your name")
+ElxrBB.Board.set_role(:system, user.id, :admin)
 ```
 
 ## History

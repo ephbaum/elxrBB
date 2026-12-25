@@ -3,6 +3,8 @@ defmodule ElxrBBWeb.Layouts do
 
   use ElxrBBWeb, :html
 
+  alias ElxrBB.Board.Policy
+
   @doc "The HTML document around a page. It is sent once and never updated."
   def root(assigns) do
     ~H"""
@@ -50,6 +52,9 @@ defmodule ElxrBBWeb.Layouts do
             Replies<span :if={@unread > 0}> ({@unread} new)</span>
           </.link>
         </span>
+        <.link :if={@account && Policy.can?(@account.user, :read_audit_log)} href={~p"/audit"}>
+          Audit log
+        </.link>
         <.link :if={@account} href={~p"/settings"}>{@account.user.username}</.link>
         <.form :if={@account} for={%{}} id="sign-out" action={~p"/sign-out"}>
           <button>Sign out</button>

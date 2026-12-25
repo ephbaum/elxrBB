@@ -13,6 +13,7 @@ defmodule ElxrBBWeb.Auth do
   import Plug.Conn
 
   alias ElxrBB.Accounts
+  alias ElxrBB.Board.Policy
 
   def on_mount(:default, _params, browser, socket) do
     {:cont, assign_session(socket, browser["token"])}
@@ -27,6 +28,17 @@ defmodule ElxrBBWeb.Auth do
     else
       {:halt, socket |> put_flash(:error, "Sign in first.") |> redirect(to: ~p"/sign-in")}
     end
+  end
+
+  # For pages that only moderators may see. Others learn nothing, not even that the
+  # page exists.
+  def on_mount(:staff, _params, browser, socket) do
+    socket = assign_session(socket, browser["token"])
+    account = socket.assigns.current_account
+
+    if Policy.can?(account && account.user, :read_audit_log),
+      do: {:cont, socket},
+      else: raise(ElxrBBWeb.NotFoundError)
   end
 
   defp assign_session(socket, token) do

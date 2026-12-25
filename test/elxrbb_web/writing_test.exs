@@ -84,9 +84,11 @@ defmodule ElxrBBWeb.WritingTest do
     refute has_element?(page, "#post-#{post.id} button", "Delete")
 
     # The buttons are missing, but anyone can send the messages behind them.
-    assert render_click(page, "delete", %{"id" => "#{post.id}"}) =~ "You cannot delete that post."
+    assert render_click(page, "delete", %{"id" => "#{post.id}"}) =~ "You cannot do that."
     render_click(page, "edit", %{"id" => "#{post.id}"})
-    assert render_submit(page, "save", %{"post" => %{"body" => "Hacked"}}) =~ "You cannot change"
+
+    assert render_submit(page, "save", %{"post" => %{"body" => "Hacked"}}) =~
+             "You cannot do that."
 
     assert {:ok, %{body: "By bob"}} = Board.fetch_post(post.id)
   end
