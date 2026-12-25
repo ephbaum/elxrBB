@@ -10,11 +10,12 @@ produces exactly that commit.
 
 ## Where it stands
 
-Lessons 1 to 14 are done. Anyone can read the forum, and it updates while you watch.
+Lessons 1 to 15 are done. Anyone can read the forum, and it updates while you watch.
 Members sign in with a link sent by email, and can start topics, reply, and edit or
 delete their own posts. They are told about replies on every open page, and by email
 if they have not looked after ten minutes. Moderators can remove posts, lock topics and
-suspend members, and the audit log keeps what they did.
+suspend members, and the audit log keeps what they did. Long topics have
+pages, and there is a search.
 
 - PostgreSQL holds the board. Its constraints, transactions and row locks keep the
   data right when many people write at once.

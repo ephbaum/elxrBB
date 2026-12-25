@@ -13,11 +13,16 @@ defmodule ElxrBBWeb.ForumLive do
 
     case Board.fetch_forum(id) do
       {:ok, forum} ->
-        {:ok, socket |> assign(forum: forum, page_title: forum.name) |> start_form() |> load()}
+        {:ok, socket |> assign(forum: forum, page_title: forum.name) |> start_form()}
 
       {:error, _reason} ->
         raise NotFoundError
     end
+  end
+
+  @impl true
+  def handle_params(params, _uri, socket) do
+    {:noreply, socket |> assign(before: Param.id(params, "before")) |> load()}
   end
 
   @impl true
@@ -57,7 +62,9 @@ defmodule ElxrBBWeb.ForumLive do
   defp start_form(socket), do: assign(socket, form: to_form(%{}, as: "topic"))
 
   defp load(socket) do
-    assign(socket, topics: Board.list_topics(socket.assigns.forum.id))
+    %{forum: forum, before: before} = socket.assigns
+    topics = Board.list_topics(forum.id, before: before)
+    assign(socket, topics: topics, next: Board.next_topics(forum.id, topics))
   end
 
   @impl true
@@ -66,6 +73,7 @@ defmodule ElxrBBWeb.ForumLive do
     <Layouts.app flash={@flash} online={@online} account={@current_account} unread={@unread}>
       <h1>{@forum.name}</h1>
       <p :if={@forum.description}>{@forum.description}</p>
+      <.page_link :if={@before} to={~p"/forums/#{@forum}"}>Newest topics</.page_link>
       <p :if={@topics == []}>There are no topics yet.</p>
       <ul class="cards">
         <li :for={topic <- @topics} id={"topic-#{topic.id}"}>
@@ -78,6 +86,9 @@ defmodule ElxrBBWeb.ForumLive do
           </p>
         </li>
       </ul>
+      <.page_link :if={@next} to={~p"/forums/#{@forum}?#{[before: @next]}"}>
+        Older topics
+      </.page_link>
 
       <section aria-labelledby="new-topic">
         <h2 id="new-topic">Start a topic</h2>

@@ -37,7 +37,9 @@ defmodule ElxrBBWeb.NotificationsLive do
         >
           <strong :if={!notification.read_at}>New:</strong>
           {post.user.username} in
-          <.link href={~p"/topics/#{post.topic}" <> "#post-#{post.id}"}>{post.topic.title}</.link>
+          <.link href={~p"/topics/#{post.topic}?#{[from: post.id]}" <> "#post-#{post.id}"}>
+            {post.topic.title}
+          </.link>
           <.time at={post.inserted_at} />
         </li>
       </ul>

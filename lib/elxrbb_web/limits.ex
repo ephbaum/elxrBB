@@ -26,6 +26,10 @@ defmodule ElxrBBWeb.Limits do
     if Policy.staff?(user), do: :ok, else: RateLimit.hit({:write, user.id}, 10, 60)
   end
 
+  @doc "Before a search. It is more work for the database than any other page."
+  @spec search(term()) :: :ok | :error
+  def search(ip), do: RateLimit.hit({:search, ip}, 60, 60)
+
   defp both(key1, limit1, key2, limit2) do
     with :ok <- RateLimit.hit(key1, limit1, @quarter), do: RateLimit.hit(key2, limit2, @quarter)
   end

@@ -46,6 +46,7 @@ defmodule ElxrBBWeb.Layouts do
       <.link navigate={~p"/"}>elxrBB</.link>
       <span id="online">{@online} online</span>
       <nav aria-label="Account">
+        <.link href={~p"/search"}>Search</.link>
         <.link :if={!@account} navigate={~p"/sign-in"}>Sign in</.link>
         <span :if={@account} id="unread" role="status">
           <.link href={~p"/notifications"}>

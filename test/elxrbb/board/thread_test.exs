@@ -11,11 +11,11 @@ defmodule ElxrBB.Board.ThreadTest do
   setup do
     %{
       posts: [
-        %Post{id: 5, parent_id: 1, body: "five"},
-        %Post{id: 4, parent_id: 2, body: "four"},
-        %Post{id: 3, body: "three"},
-        %Post{id: 2, parent_id: 1, body: nil, deleted_at: ~U[2026-01-01 00:00:00Z]},
-        %Post{id: 1, body: "one"}
+        %Post{id: 1, body: "one"},
+        %Post{id: 2, ancestors: [1], body: nil, deleted_at: ~U[2026-01-01 00:00:00Z]},
+        %Post{id: 4, ancestors: [1, 2], body: "four"},
+        %Post{id: 5, ancestors: [1], body: "five"},
+        %Post{id: 3, body: "three"}
       ]
     }
   end
@@ -32,6 +32,14 @@ defmodule ElxrBB.Board.ThreadTest do
     order = for {post, depth} <- posts |> Thread.build() |> Thread.flatten(), do: {post.id, depth}
 
     assert order == [{1, 0}, {2, 1}, {4, 2}, {5, 1}, {3, 0}]
+  end
+
+  test "keeps the order when a page starts in the middle of a thread", %{posts: posts} do
+    order =
+      for {post, depth} <- posts |> Enum.drop(2) |> Thread.build() |> Thread.flatten(),
+          do: {post.id, depth}
+
+    assert order == [{4, 0}, {5, 0}, {3, 0}]
   end
 
   test "counts the posts that are not deleted", %{posts: posts} do

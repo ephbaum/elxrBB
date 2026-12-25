@@ -24,6 +24,7 @@ defmodule ElxrBB.Board.Topic do
     field :post_count, :integer, default: 0
     field :view_count, :integer, default: 0
     field :locked_at, :utc_datetime_usec
+    field :search, :string, load_in_query: false, writable: :never
     timestamps(type: :utc_datetime_usec, updated_at: false)
   end
 

@@ -109,7 +109,7 @@ defmodule ElxrBB.NotificationsTest do
       assert_email_sent(fn email ->
         assert email.to == [{"", "ada@example.com"}]
         assert email.subject == "2 replies to you"
-        assert email.text_body =~ "/topics/#{topic.id}-hello#post-#{reply.id}"
+        assert email.text_body =~ "/topics/#{topic.id}-hello?from=#{reply.id}#post-#{reply.id}"
       end)
 
       # The next one is only about what is new.

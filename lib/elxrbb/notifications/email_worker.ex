@@ -56,7 +56,7 @@ defmodule ElxrBB.Notifications.EmailWorker do
   defp line(%{post: post}) do
     """
     #{post.user.username} in “#{post.topic.title}”:
-    #{url(~p"/topics/#{post.topic}")}#post-#{post.id}
+    #{url(~p"/topics/#{post.topic}?#{[from: post.id]}")}#post-#{post.id}
     """
   end
 end
