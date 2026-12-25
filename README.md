@@ -1,79 +1,72 @@
-# ElxrBB - A Phoenix Forum Application
+# elxrBB
 
-## About This Project
+A bulletin board written in Elixir, and the application that the
+[elxrBB tutorial](https://github.com/ephbaum/elxrBB-tutorial) builds.
 
-This is a learning project to build a forum application using Elixir and Phoenix, documented through a comprehensive tutorial. The goal is to create a modern, real-time forum with features like user authentication, threaded discussions, voting, and more.
+The tutorial starts with plain Elixir and OTP, then adds Phoenix, PostgreSQL,
+Oban and accounts, and ends with a forum you could deploy. Each lesson is one
+commit here. The tutorial's CI follows the lesson text and checks that it
+produces exactly that commit.
 
-## Project Restart (October 2025)
+## Where it stands
 
-This project was restarted with a clean slate to align the codebase with modern Phoenix patterns and the tutorial lessons. The original development work (2023) is preserved in the `archive/initial-attempt` branch.
+All 16 lessons are done. Anyone can read the forum, and it updates while you watch.
+Members sign in with a link sent by email, and can start topics, reply, and edit or
+delete their own posts. They are told about replies on every open page, and by email
+if they have not looked after ten minutes. Moderators can remove posts, lock topics and
+suspend members, and the audit log keeps what they did. Long topics have
+pages, and there is a search.
 
-### Why the Restart?
+- PostgreSQL holds the board. Its constraints, transactions and row locks keep the
+  data right when many people write at once.
+- Each change is announced as an event, on every connected node, after it is saved.
+- Work that must not be lost is an Oban job, saved in the same transaction as the
+  change. Set `CHAT_URL` to a Slack webhook to post each new topic to a channel.
+- Each open page is a process that listens for events and counts as someone online.
+- Post counts are always right. View counts are saved in batches.
 
-The original project had several issues:
-- Tutorial lessons didn't match the actual implementation
-- Outdated Phoenix patterns and syntax
-- Missing core forum functionality
-- Inconsistent code structure
+## Run it
 
-This fresh start allows us to:
-- Follow the tutorial lessons step-by-step
-- Use modern Phoenix patterns (LiveView, HEEx, etc.)
-- Validate each lesson as we build
-- Maintain clean, consistent code
+You need the Elixir and Erlang versions in `.tool-versions`, and PostgreSQL on
+`localhost` with the user `postgres` and the password `postgres`. If yours is
+different, change `config/dev.exs` and `config/test.exs`.
 
-## Current Status
+```console
+$ mix setup     # libraries, database and a few posts
+$ mix check     # formatting, compiler warnings and all tests, including two nodes
+$ iex -S mix phx.server
+```
 
-- **Lesson 1**: Environment Setup - Not started
-- **Lesson 2**: User Authentication - Not started  
-- **Lesson 3**: Forum Functionality - Not started
-- **Lessons 4+**: Advanced Features - Planned
+Open <http://localhost:4000> and sign in with any address. The email with the link
+appears at <http://localhost:4000/dev/mailbox>.
 
-## Tutorial
+A forum needs a first admin, who can then give roles to others. Make one in `iex`:
 
-Follow along with the complete tutorial at: 
-https://github.com/ephbaum/elxrBB-tutorial
+```elixir
+user = ElxrBB.Repo.get_by!(ElxrBB.Board.User, username: "your name")
+ElxrBB.Board.set_role(:system, user.id, :admin)
+```
 
-The tutorial provides step-by-step instructions for building this application from scratch.
+## Deploy it
 
-## Getting Started
+One server with Docker is enough. Copy `.env.example` to `.env`, fill it in, and run:
 
-Once we begin implementing the lessons, you'll be able to:
+```console
+$ bin/deploy
+```
 
-1. Clone this repository
-2. Follow the tutorial lessons
-3. Build the application step-by-step
-4. Learn modern Phoenix development patterns
+This builds a release, migrates the database, and replaces two connected nodes one
+after the other, behind a proxy that takes care of HTTPS. People can keep using the
+forum in the meantime. To try it on your own computer, start from `.env.local.example`,
+and run `docker compose up --detach mail` first.
 
-## Historical Context
+You have to take care of backups yourself. Members cannot delete their account yet.
 
-The original attempt at this project is preserved in the `archive/initial-attempt` branch. It represents valuable learning about working with AI assistance and the challenges of maintaining tutorial/code alignment.
+## History
 
-The original work includes:
-- 23 commits showing the development journey
-- Pow authentication implementation
-- Docker configuration
-- Various debugging attempts and lessons learned
-
-## Technology Stack
-
-- **Elixir** - Functional programming language
-- **Phoenix** - Web framework for Elixir
-- **LiveView** - Real-time, interactive web interfaces
-- **PostgreSQL** - Database
-- **Tailwind CSS** - Styling
-- **Pow** - Authentication library
+The first attempt, from 2023, is on the `archive/initial-attempt` branch. See
+[CHANGELOG.md](CHANGELOG.md) for what happened since.
 
 ## License
 
-This project is licensed under the GPL-3.0 License - see the [LICENSE](LICENSE) file for details.
-
-## Contributing
-
-This is a learning project, but contributions are welcome! Please see the tutorial repository for the most up-to-date development guidelines.
-
-## Links
-
-- **Application Repository**: https://github.com/ephbaum/elxrBB
-- **Tutorial Repository**: https://github.com/ephbaum/elxrBB-tutorial
-- **Original Work**: See `archive/initial-attempt` branch
+[GPL-3.0](LICENSE)
