@@ -5,6 +5,7 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
+- Lesson 16: a release, two connected nodes behind HTTPS, and deployments without a pause
 - Lesson 15: pages for long topics and forums, and full-text search
 - Lesson 14: roles, moderation and an audit log that cannot be changed
 - Lesson 13: notifications about replies, live on every page and by email

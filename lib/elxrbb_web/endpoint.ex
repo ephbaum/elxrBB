@@ -13,7 +13,9 @@ defmodule ElxrBBWeb.Endpoint do
   ]
 
   socket "/live", Phoenix.LiveView.Socket,
-    websocket: [connect_info: [:peer_data, session: @session_options]]
+    websocket: [connect_info: [:peer_data, :x_headers, session: @session_options]]
+
+  plug ElxrBBWeb.Health
 
   # Our own files, and the scripts that come with Phoenix.
   plug Plug.Static, at: "/", from: :elxrbb, only: ~w(app.css app.js)

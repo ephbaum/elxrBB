@@ -1,0 +1,6 @@
+# For trying the setup on your own computer. Emails stay in a mailbox that you can read
+# at http://localhost:8025.
+services:
+  mail:
+    image: axllent/mailpit
+    ports: ["127.0.0.1:8025:8025"]

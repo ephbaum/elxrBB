@@ -10,7 +10,7 @@ produces exactly that commit.
 
 ## Where it stands
 
-Lessons 1 to 15 are done. Anyone can read the forum, and it updates while you watch.
+All 16 lessons are done. Anyone can read the forum, and it updates while you watch.
 Members sign in with a link sent by email, and can start topics, reply, and edit or
 delete their own posts. They are told about replies on every open page, and by email
 if they have not looked after ten minutes. Moderators can remove posts, lock topics and
@@ -46,6 +46,21 @@ A forum needs a first admin, who can then give roles to others. Make one in `iex
 user = ElxrBB.Repo.get_by!(ElxrBB.Board.User, username: "your name")
 ElxrBB.Board.set_role(:system, user.id, :admin)
 ```
+
+## Deploy it
+
+One server with Docker is enough. Copy `.env.example` to `.env`, fill it in, and run:
+
+```console
+$ bin/deploy
+```
+
+This builds a release, migrates the database, and replaces two connected nodes one
+after the other, behind a proxy that takes care of HTTPS. People can keep using the
+forum in the meantime. To try it on your own computer, start from `.env.local.example`,
+and run `docker compose up --detach mail` first.
+
+You have to take care of backups yourself. Members cannot delete their account yet.
 
 ## History
 

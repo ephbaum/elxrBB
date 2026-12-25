@@ -1,0 +1,15 @@
+#!/bin/sh
+# Builds the forum and replaces the running nodes, one after the other. Visitors stay
+# connected to the other one in the meantime. If a step fails, the rest does not happen.
+set -eu
+cd "$(dirname "$0")/.."
+
+docker compose build node_a
+docker compose up --detach --wait db
+docker compose run --rm --no-deps node_a bin/elxrbb eval "ElxrBB.Release.migrate()"
+
+for node in node_a node_b; do
+  docker compose up --detach --no-deps --wait "$node"
+done
+
+docker compose up --detach proxy
