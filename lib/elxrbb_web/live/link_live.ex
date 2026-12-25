@@ -50,7 +50,7 @@ defmodule ElxrBBWeb.LinkLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.app flash={@flash} online={@online} account={@current_account}>
+    <Layouts.app flash={@flash} online={@online} account={@current_account} unread={@unread}>
       <h1>{if @kind == :new, do: "Welcome", else: "Welcome back"}</h1>
       <p>You are signing in as {@email}.</p>
 

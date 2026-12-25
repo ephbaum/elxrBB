@@ -22,7 +22,7 @@ defmodule ElxrBBWeb.ForumsLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.app flash={@flash} online={@online} account={@current_account}>
+    <Layouts.app flash={@flash} online={@online} account={@current_account} unread={@unread}>
       <h1>Forums</h1>
       <p :if={@forums == []}>There are no forums yet.</p>
       <ul class="cards">

@@ -30,7 +30,7 @@ defmodule ElxrBBWeb.SignInLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.app flash={@flash} online={@online} account={@current_account}>
+    <Layouts.app flash={@flash} online={@online} account={@current_account} unread={@unread}>
       <h1>Sign in</h1>
       <p :if={@sent_to} id="sent" role="status">
         We sent a link to {@sent_to}. It works for {Accounts.link_minutes()} minutes.

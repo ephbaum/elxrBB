@@ -17,7 +17,7 @@ defmodule ElxrBBWeb.Router do
   scope "/", ElxrBBWeb do
     pipe_through :browser
 
-    live_session :public, on_mount: [ElxrBBWeb.Auth, ElxrBBWeb.Online] do
+    live_session :public, on_mount: [ElxrBBWeb.Auth, ElxrBBWeb.Online, ElxrBBWeb.Unread] do
       live "/", ForumsLive
       live "/forums/:id", ForumLive
       live "/topics/:id", TopicLive
@@ -25,8 +25,10 @@ defmodule ElxrBBWeb.Router do
       live "/sign-in/:token", LinkLive
     end
 
-    live_session :members, on_mount: [{ElxrBBWeb.Auth, :required}, ElxrBBWeb.Online] do
+    live_session :members,
+      on_mount: [{ElxrBBWeb.Auth, :required}, ElxrBBWeb.Online, ElxrBBWeb.Unread] do
       live "/settings", SettingsLive
+      live "/notifications", NotificationsLive
     end
 
     post "/session", SessionController, :create

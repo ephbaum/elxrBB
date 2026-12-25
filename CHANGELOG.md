@@ -5,8 +5,9 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
-- Lesson 12: accounts, sign-in by email link or password, and writing from the browser. Limits on
-  sign-in attempts, link emails and posts
+- Lesson 13: notifications about replies, live on every page and by email
+- Lesson 12: accounts, sign-in by email link or password, and writing from the browser,
+  with limits on sign-in attempts, link emails and posts
 - Lesson 11: jobs that are saved with the change, and new topics posted to a chat room
 - Lesson 10: the board in PostgreSQL, shared by every node
 - Lesson 9: live web pages for forums and topics, with Phoenix LiveView
