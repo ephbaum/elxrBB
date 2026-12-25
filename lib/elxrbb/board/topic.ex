@@ -23,6 +23,7 @@ defmodule ElxrBB.Board.Topic do
     field :last_post_id, :integer
     field :post_count, :integer, default: 0
     field :view_count, :integer, default: 0
+    field :locked_at, :utc_datetime_usec
     timestamps(type: :utc_datetime_usec, updated_at: false)
   end
 

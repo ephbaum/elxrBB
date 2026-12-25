@@ -48,6 +48,9 @@ defmodule ElxrBBWeb.ForumLive do
 
       {:error, %Ecto.Changeset{errors: errors}} ->
         {:noreply, assign(socket, form: to_form(params, as: "topic", errors: errors))}
+
+      {:error, _reason} ->
+        {:noreply, put_flash(socket, :error, "You cannot do that.")}
     end
   end
 

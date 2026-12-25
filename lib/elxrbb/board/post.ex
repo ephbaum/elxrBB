@@ -21,6 +21,7 @@ defmodule ElxrBB.Board.Post do
     field :body, :string
     field :edited_at, :utc_datetime_usec
     field :deleted_at, :utc_datetime_usec
+    belongs_to :deleted_by, ElxrBB.Board.User
     timestamps(type: :utc_datetime_usec, updated_at: false)
   end
 
@@ -39,9 +40,11 @@ defmodule ElxrBB.Board.Post do
     post |> put_body(attrs) |> put_change(:edited_at, DateTime.utc_now())
   end
 
-  @doc "Marks the post as deleted. The text is kept, for moderators."
-  @spec delete(t()) :: Ecto.Changeset.t()
-  def delete(post), do: change(post, deleted_at: DateTime.utc_now())
+  @doc "Marks the post as deleted by `user`. The text is kept, for moderators."
+  @spec delete(t(), ElxrBB.Board.User.t()) :: Ecto.Changeset.t()
+  def delete(post, user) do
+    change(post, deleted_at: DateTime.utc_now(), deleted_by_id: user.id)
+  end
 
   @doc "Returns the post as readers may see it: a deleted one has no text."
   @spec redact(t()) :: t()

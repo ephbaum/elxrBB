@@ -21,6 +21,7 @@ defmodule ElxrBBWeb.Router do
       live "/", ForumsLive
       live "/forums/:id", ForumLive
       live "/topics/:id", TopicLive
+      live "/users/:id", UserLive
       live "/sign-in", SignInLive
       live "/sign-in/:token", LinkLive
     end
@@ -29,6 +30,11 @@ defmodule ElxrBBWeb.Router do
       on_mount: [{ElxrBBWeb.Auth, :required}, ElxrBBWeb.Online, ElxrBBWeb.Unread] do
       live "/settings", SettingsLive
       live "/notifications", NotificationsLive
+    end
+
+    live_session :staff,
+      on_mount: [{ElxrBBWeb.Auth, :staff}, ElxrBBWeb.Online, ElxrBBWeb.Unread] do
+      live "/audit", AuditLive
     end
 
     post "/session", SessionController, :create

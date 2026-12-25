@@ -7,7 +7,7 @@ defmodule ElxrBBWeb.Limits do
   """
 
   alias ElxrBB.Accounts.Account
-  alias ElxrBB.Board.User
+  alias ElxrBB.Board.{Policy, User}
   alias ElxrBB.RateLimit
 
   @quarter 15 * 60
@@ -20,9 +20,11 @@ defmodule ElxrBBWeb.Limits do
   @spec password(term(), term()) :: :ok | :error
   def password(ip, email), do: both({:password, ip}, 30, {:password, name(email)}, 5)
 
-  @doc "Before a member writes something."
+  @doc "Before a member writes something. Moderators may have a lot to clean up."
   @spec write(User.t()) :: :ok | :error
-  def write(user), do: RateLimit.hit({:write, user.id}, 10, 60)
+  def write(user) do
+    if Policy.staff?(user), do: :ok, else: RateLimit.hit({:write, user.id}, 10, 60)
+  end
 
   defp both(key1, limit1, key2, limit2) do
     with :ok <- RateLimit.hit(key1, limit1, @quarter), do: RateLimit.hit(key2, limit2, @quarter)
