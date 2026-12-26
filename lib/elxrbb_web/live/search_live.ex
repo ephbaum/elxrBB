@@ -9,12 +9,11 @@ defmodule ElxrBBWeb.SearchLive do
   use ElxrBBWeb, :live_view
 
   alias ElxrBB.Search
-  alias ElxrBBWeb.{Limits, Param}
+  alias ElxrBBWeb.{ClientIP, Limits, Param}
 
   @impl true
   def mount(_params, _session, socket) do
-    %{address: ip} = get_connect_info(socket, :peer_data)
-    {:ok, assign(socket, page_title: "Search", ip: ip)}
+    {:ok, assign(socket, page_title: "Search", ip: ClientIP.get(socket))}
   end
 
   @impl true

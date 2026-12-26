@@ -55,6 +55,8 @@ defmodule ElxrBB.MixProject do
       {:oban, "~> 2.24"},
       {:req, "~> 0.7"},
       {:swoosh, "~> 1.19"},
+      {:gen_smtp, "~> 1.3"},
+      {:dns_cluster, "~> 0.2"},
       {:pbkdf2_elixir, "~> 2.3"},
       {:phoenix_ecto, "~> 4.6"},
       {:lazy_html, "~> 0.1", only: :test}

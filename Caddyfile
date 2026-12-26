@@ -1,0 +1,11 @@
+# Caddy gets a certificate for the domain by itself, and renews it.
+{$HOST} {
+	encode
+
+	reverse_proxy node_a:4000 node_b:4000 {
+		health_uri /health
+		health_interval 2s
+		# If a node cannot be reached, try the other one.
+		lb_try_duration 5s
+	}
+}

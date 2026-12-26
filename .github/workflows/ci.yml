@@ -29,3 +29,15 @@ jobs:
           version-type: strict
       - run: mix deps.get --check-locked
       - run: mix check
+
+  # Starts the whole setup, as on a server.
+  deploy:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - run: cp .env.local.example .env
+      - run: docker compose up --detach mail
+      - run: bin/deploy
+      - run: curl --fail --insecure --silent --show-error --retry 5 --retry-all-errors https://localhost/
+      - if: failure()
+        run: docker compose logs

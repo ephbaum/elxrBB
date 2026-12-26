@@ -9,7 +9,7 @@ defmodule ElxrBBWeb.SessionController do
   use ElxrBBWeb, :controller
 
   alias ElxrBB.Accounts
-  alias ElxrBBWeb.{Auth, Limits}
+  alias ElxrBBWeb.{Auth, ClientIP, Limits}
 
   def create(conn, %{"token" => token}) when is_binary(token) do
     case Accounts.sign_in_with_link(token) do
@@ -20,7 +20,7 @@ defmodule ElxrBBWeb.SessionController do
 
   def create(conn, %{"email" => email, "password" => password})
       when is_binary(email) and is_binary(password) do
-    with {:limit, :ok} <- {:limit, Limits.password(conn.remote_ip, email)},
+    with {:limit, :ok} <- {:limit, Limits.password(ClientIP.get(conn), email)},
          {:ok, token} <- Accounts.sign_in_with_password(email, password) do
       welcome(conn, token)
     else

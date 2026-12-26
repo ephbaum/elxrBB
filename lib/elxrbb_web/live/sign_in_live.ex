@@ -4,11 +4,11 @@ defmodule ElxrBBWeb.SignInLive do
   use ElxrBBWeb, :live_view
 
   alias ElxrBB.Accounts
-  alias ElxrBBWeb.Limits
+  alias ElxrBBWeb.{ClientIP, Limits}
 
   @impl true
   def mount(_params, _session, socket) do
-    %{address: ip} = get_connect_info(socket, :peer_data)
+    ip = ClientIP.get(socket)
     form = to_form(%{}, as: "link")
     {:ok, assign(socket, page_title: "Sign in", sent_to: nil, form: form, ip: ip)}
   end

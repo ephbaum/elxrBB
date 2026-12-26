@@ -5,6 +5,7 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
+- Lesson 18: a release, two connected nodes behind HTTPS, and deployments without a pause
 - Lesson 17: members can delete their account, and email addresses leave finished jobs
   within hours
 - Lesson 16: pages for long topics and forums, and full-text search

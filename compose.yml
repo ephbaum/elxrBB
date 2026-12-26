@@ -1,0 +1,57 @@
+# The whole forum on one server: a database, two nodes, and a proxy in front of them.
+# The settings come from the file .env, which is never committed.
+name: elxrbb
+
+x-node: &node
+  build: .
+  image: elxrbb
+  restart: unless-stopped
+  # Time to finish requests and jobs before Docker ends the process.
+  stop_grace_period: 40s
+  environment:
+    HOST:
+    SECRET_KEY_BASE:
+    RELEASE_COOKIE:
+    DATABASE_URL: ecto://postgres:${DATABASE_PASSWORD}@db/elxrbb
+    CLUSTER_NAME: node
+    MAIL_FROM:
+    SMTP_HOST:
+    SMTP_PORT:
+    SMTP_USERNAME:
+    SMTP_PASSWORD:
+    SMTP_TLS:
+    CHAT_URL:
+  # Both nodes answer to this name, and that is how they find each other.
+  networks:
+    default:
+      aliases: [node]
+
+services:
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: elxrbb
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD}
+    volumes: ["db:/var/lib/postgresql"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "elxrbb"]
+      interval: 2s
+      retries: 30
+
+  node_a: *node
+  node_b: *node
+
+  proxy:
+    image: caddy:2
+    restart: unless-stopped
+    environment:
+      HOST:
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+
+volumes:
+  db:
+  certificates:
