@@ -33,7 +33,7 @@ defmodule ElxrBBWeb.ForumsLive do
 
   @impl true
   def handle_info({:event, event}, socket) do
-    recent = Enum.take(Enum.uniq([event | socket.assigns.recent]), 20)
+    recent = Recent.add(socket.assigns.recent, event)
     {:noreply, assign(socket, forums: Board.list_forums(), recent: recent)}
   end
 

@@ -23,6 +23,17 @@ defmodule ElxrBB.Board.Recent do
   @spec list(GenServer.server()) :: [Event.t()]
   def list(recent \\ __MODULE__), do: GenServer.call(recent, :list)
 
+  @doc """
+  Puts an event at the front of a list.
+
+  Old events hold the name of whoever did them, so they go when that person leaves.
+  """
+  @spec add([Event.t()], Event.t()) :: [Event.t()]
+  def add(events, %Event{type: :user_left, actor_id: id}),
+    do: Enum.reject(events, &(&1.actor_id == id))
+
+  def add(events, event), do: [event | events] |> Enum.uniq() |> Enum.take(@limit)
+
   @impl true
   def init(board) do
     :ok = Events.subscribe(board)
@@ -33,7 +44,5 @@ defmodule ElxrBB.Board.Recent do
   def handle_call(:list, _from, events), do: {:reply, events, events}
 
   @impl true
-  def handle_info({:event, event}, events) do
-    {:noreply, Enum.take([event | events], @limit)}
-  end
+  def handle_info({:event, event}, events), do: {:noreply, add(events, event)}
 end

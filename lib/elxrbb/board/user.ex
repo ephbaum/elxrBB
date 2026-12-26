@@ -18,6 +18,7 @@ defmodule ElxrBB.Board.User do
     field :bio, :string
     field :role, Ecto.Enum, values: [:member, :moderator, :admin], default: :member
     field :suspended_at, :utc_datetime_usec
+    field :deleted_at, :utc_datetime_usec
     timestamps(type: :utc_datetime_usec, updated_at: false)
   end
 
@@ -38,6 +39,21 @@ defmodule ElxrBB.Board.User do
     )
     |> validate_length(:bio, max: 500)
     |> unique_constraint(:username)
+  end
+
+  @doc """
+  Removes everything from a user that says who they were.
+
+  Nobody can sign up with the new name, because it has spaces in it.
+  """
+  @spec leave(t()) :: Ecto.Changeset.t()
+  def leave(user) do
+    change(user,
+      username: "deleted user #{user.id}",
+      bio: nil,
+      role: :member,
+      deleted_at: DateTime.utc_now()
+    )
   end
 
   @doc "Checks a new role. `ElxrBB.Board.set_role/3` checks who is asking."

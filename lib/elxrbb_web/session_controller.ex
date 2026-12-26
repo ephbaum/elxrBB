@@ -3,7 +3,7 @@ defmodule ElxrBBWeb.SessionController do
   Signs people in and out.
 
   Only the answer to an ordinary request can set a cookie, and a live page is not
-  one. So these are the two requests that do not go to a LiveView.
+  one. So these are the requests that do not go to a LiveView.
   """
 
   use ElxrBBWeb, :controller
@@ -33,6 +33,27 @@ defmodule ElxrBBWeb.SessionController do
 
   def delete(conn, _params) do
     conn |> Auth.sign_out() |> put_flash(:info, "You are signed out.") |> redirect(to: ~p"/")
+  end
+
+  def delete_account(conn, _params) do
+    with {:ok, session} <- Accounts.fetch_session(get_session(conn, :token)),
+         {:ok, ended} <- Accounts.delete_account(session) do
+      Auth.disconnect(ended)
+
+      conn
+      |> Auth.sign_out()
+      |> put_flash(:info, "Your account is deleted.")
+      |> redirect(to: ~p"/")
+    else
+      :error ->
+        refuse(conn, "Sign in first.")
+
+      {:error, :sign_in_again} ->
+        refuse(conn, "Sign in again first. That proves it is still you.")
+
+      {:error, _reason} ->
+        conn |> put_flash(:error, "You cannot do that.") |> redirect(to: ~p"/settings")
+    end
   end
 
   defp welcome(conn, token) do

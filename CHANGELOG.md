@@ -5,12 +5,15 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
-- Lesson 16: a release, two connected nodes behind HTTPS, and deployments without a pause
-- Lesson 15: pages for long topics and forums, and full-text search
-- Lesson 14: roles, moderation and an audit log that cannot be changed
-- Lesson 13: notifications about replies, live on every page and by email
-- Lesson 12: accounts, sign-in by email link or password, and writing from the browser,
-  with limits on sign-in attempts, link emails and posts
+- Lesson 18: a release, two connected nodes behind HTTPS, and deployments without a pause
+- Lesson 17: members can delete their account, and email addresses leave finished jobs
+  within hours
+- Lesson 16: pages for long topics and forums, and full-text search
+- Lesson 15: roles, moderation and an audit log that cannot be changed
+- Lesson 14: notifications about replies, live on every page and by email
+- Lesson 13: writing from the browser, with a limit on posts
+- Lesson 12: accounts, sign-in by email link or password, and limits on sign-in
+  attempts and link emails
 - Lesson 11: jobs that are saved with the change, and new topics posted to a chat room
 - Lesson 10: the board in PostgreSQL, shared by every node
 - Lesson 9: live web pages for forums and topics, with Phoenix LiveView

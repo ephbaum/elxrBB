@@ -79,6 +79,8 @@ defmodule ElxrBB.Events do
        when type in [:user_suspended, :user_restored, :role_changed],
        do: [{:user, user.id}]
 
+  defp channels(%Event{type: :user_left, record: user}), do: [:all, {:user, user.id}]
+
   defp channels(event) do
     [:all] ++
       if(event.forum_id, do: [{:forum, event.forum_id}], else: []) ++

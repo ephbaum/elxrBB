@@ -1,5 +1,5 @@
 defmodule ElxrBB.Accounts.Cleanup do
-  @moduledoc "Deletes links and sessions that are too old to use."
+  @moduledoc "Deletes links, sessions and email addresses that nobody needs any more."
 
   use Oban.Worker, queue: :cleanup, max_attempts: 3
 

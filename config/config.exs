@@ -7,7 +7,7 @@ config :elxrbb, ecto_repos: [ElxrBB.Repo]
 config :elxrbb, Oban,
   repo: ElxrBB.Repo,
   queues: [chat: 1, email: 5, cleanup: 1, notifications: 5],
-  cron: [crontab: [{"@daily", ElxrBB.Accounts.Cleanup}]],
+  cron: [crontab: [{"@hourly", ElxrBB.Accounts.Cleanup}]],
   pruner: [max_age: {7, :days}],
   lifeline: [rescue_after: {5, :minutes}]
 

@@ -1,9 +1,10 @@
 defmodule ElxrBBWeb.SettingsLive do
-  @moduledoc "Where members set a password, if they want one."
+  @moduledoc "Where members choose what they are told, set a password, or leave."
 
   use ElxrBBWeb, :live_view
 
   alias ElxrBB.Accounts
+  alias ElxrBB.Board.Policy
   alias ElxrBBWeb.Auth
 
   @impl true
@@ -34,6 +35,7 @@ defmodule ElxrBBWeb.SettingsLive do
     {:noreply, assign(socket, current_account: account)}
   end
 
+  defp may_leave?(user), do: Policy.can?(user, :leave, user)
   defp empty_form, do: to_form(%{}, as: "account")
 
   @impl true
@@ -72,6 +74,28 @@ defmodule ElxrBBWeb.SettingsLive do
           required
         />
         <button>Set password</button>
+      </.form>
+
+      <h2>Delete your account</h2>
+      <p>
+        This deletes your email address, your password and your notifications, and takes your
+        name off your posts. The posts stay. If you want one gone, delete it first.
+      </p>
+      <p :if={!may_leave?(@current_account.user)}>
+        You are an admin. Ask another admin to change your role first.
+      </p>
+      <p :if={!@recent}>
+        To delete your account, <.link href={~p"/sign-in"}>sign in again</.link> first.
+      </p>
+      <.form
+        :if={@recent and may_leave?(@current_account.user)}
+        for={%{}}
+        id="delete-form"
+        action={~p"/delete-account"}
+      >
+        <button data-confirm="Delete your account? Nobody can bring it back.">
+          Delete my account
+        </button>
       </.form>
     </Layouts.app>
     """

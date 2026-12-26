@@ -41,6 +41,30 @@ defmodule ElxrBB.Board do
   end
 
   @doc """
+  Takes the name off a user who leaves. Their posts stay where they are, but the text
+  of those that they deleted themselves is now really gone.
+
+  Pass a function as `also` to delete something else in the same transaction.
+  """
+  @spec leave(id(), (User.t() -> {:ok, term()} | {:error, term()})) ::
+          {:ok, User.t()} | not_found() | not_allowed()
+  def leave(user_id, also \\ fn _user -> {:ok, nil} end) do
+    change(:user_left, fn ->
+      with {:ok, user} <- fetch_user(user_id),
+           :ok <- allow(user, :leave, user),
+           {:ok, user} <- user |> User.leave() |> Repo.update(),
+           {:ok, _result} <- also.(user) do
+        Repo.update_all(
+          from(p in Post, where: p.deleted_by_id == p.user_id and p.user_id == ^user.id),
+          set: [body: ""]
+        )
+
+        {:ok, {user, user}}
+      end
+    end)
+  end
+
+  @doc """
   Adds a forum. Names that produce the same slug count as the same name.
 
   This does not ask who you are. It is for seeds and `iex`. Pages use `open_forum/2`.

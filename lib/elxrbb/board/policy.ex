@@ -16,6 +16,7 @@ defmodule ElxrBB.Board.Policy do
           | :open_forum
           | :suspend
           | :set_role
+          | :leave
           | :read_audit_log
 
   @doc """
@@ -27,6 +28,11 @@ defmodule ElxrBB.Board.Policy do
   def can?(user, action, record \\ nil)
 
   def can?(nil, _action, _record), do: false
+  def can?(%User{deleted_at: at}, _action, _record) when at != nil, do: false
+  def can?(_user, _action, %User{deleted_at: at}) when at != nil, do: false
+
+  # Suspended members may leave too. An admin first has to find someone who takes over.
+  def can?(user, :leave, %User{} = other), do: user.id == other.id and user.role != :admin
   def can?(%User{suspended_at: at}, _action, _record) when at != nil, do: false
 
   def can?(_user, :start_topic, _forum), do: true
