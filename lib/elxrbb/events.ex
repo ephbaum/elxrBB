@@ -4,7 +4,7 @@ defmodule ElxrBB.Events do
 
   A subscriber receives `{:event, event}`, where `event` is an
   `ElxrBB.Board.Event`. It can listen to a whole board (`:all`), to one forum
-  (`{:forum, id}`) or to one topic (`{:topic, id}`).
+  (`{:forum, id}`), to one topic (`{:topic, id}`) or to one user (`{:user, id}`).
 
   A process hears only what happens while it is subscribed, so subscribe first and
   read the board second.
@@ -21,7 +21,7 @@ defmodule ElxrBB.Events do
     {ElxrBB.Notifications.ReplyWorker, [:reply_posted]}
   ]
 
-  @type channel :: :all | {:forum, pos_integer()} | {:topic, pos_integer()}
+  @type channel :: :all | {:forum | :topic | :user, pos_integer()}
 
   @doc false
   def child_spec(_arg) do
@@ -73,6 +73,11 @@ defmodule ElxrBB.Events do
     |> Enum.uniq()
     |> Enum.each(&send(&1, {:event, event}))
   end
+
+  # What happens to a member is not news for the whole board.
+  defp channels(%Event{type: type, record: user})
+       when type in [:user_suspended, :user_restored, :role_changed],
+       do: [{:user, user.id}]
 
   defp channels(event) do
     [:all] ++

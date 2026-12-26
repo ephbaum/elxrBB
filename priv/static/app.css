@@ -46,7 +46,7 @@ nav { display: flex; align-items: center; gap: 1rem; margin-left: auto; }
 form { margin: 1rem 0; }
 nav form { margin: 0; }
 label { display: block; margin-top: 0.75rem; }
-input, textarea, button { font: inherit; padding: 0.4rem 0.6rem; }
+input, textarea, select, button { font: inherit; padding: 0.4rem 0.6rem; }
 input, textarea { box-sizing: border-box; width: 100%; }
 main form > button { margin-top: 0.75rem; }
 .actions { display: flex; gap: 0.5rem; margin: 0.25rem 0 0; }

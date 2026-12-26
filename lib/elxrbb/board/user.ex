@@ -17,6 +17,7 @@ defmodule ElxrBB.Board.User do
     field :username, :string
     field :bio, :string
     field :role, Ecto.Enum, values: [:member, :moderator, :admin], default: :member
+    field :suspended_at, :utc_datetime_usec
     timestamps(type: :utc_datetime_usec, updated_at: false)
   end
 
@@ -38,4 +39,8 @@ defmodule ElxrBB.Board.User do
     |> validate_length(:bio, max: 500)
     |> unique_constraint(:username)
   end
+
+  @doc "Checks a new role. `ElxrBB.Board.set_role/3` checks who is asking."
+  @spec role(t(), term()) :: Ecto.Changeset.t()
+  def role(user, role), do: user |> cast(%{role: role}, [:role]) |> validate_required([:role])
 end

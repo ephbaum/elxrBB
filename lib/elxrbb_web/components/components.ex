@@ -3,7 +3,7 @@ defmodule ElxrBBWeb.Components do
 
   use ElxrBBWeb, :html
 
-  alias ElxrBB.Board.Event
+  alias ElxrBB.Board.{Event, Policy}
 
   @doc "Shows a time, in a form that both people and programs can read."
   attr :at, DateTime, required: true
@@ -59,47 +59,60 @@ defmodule ElxrBBWeb.Components do
   @doc """
   Shows threads as nested lists. Each thread shows its replies with this same function.
 
-  A member gets buttons to reply, and to change their own posts.
+  A member gets buttons for what they may do.
   """
   attr :threads, :list, required: true
-  attr :user_id, :integer, default: nil, doc: "The member who is looking, if any"
+  attr :user, :any, default: nil, doc: "The member who is looking, if any"
+  attr :topic, :any, required: true
 
   def threads(assigns) do
     ~H"""
     <ol :if={@threads != []} class="threads">
       <li :for={%{post: post, replies: replies} <- @threads}>
         <article id={"post-#{post.id}"}>
-          <p :if={post.deleted_at} class="deleted">This post was deleted.</p>
+          <p :if={post.deleted_at} class="deleted">
+            {if post.deleted_by_id == post.user_id,
+              do: "This post was deleted.",
+              else: "A moderator removed this post."}
+          </p>
           <div :if={!post.deleted_at}>
             <p class="meta">
-              <strong>{post.user.username}</strong>
+              <.link navigate={~p"/users/#{post.user}"}>{post.user.username}</.link>
               <.time at={post.inserted_at} />
               <span :if={post.edited_at}>(edited)</span>
             </p>
             <p class="body">{post.body}</p>
-            <p :if={@user_id} class="actions">
+            <p :if={@user} class="actions">
               <button
+                :if={Policy.can?(@user, :reply, @topic)}
                 phx-click="reply"
                 phx-value-id={post.id}
                 aria-label={"Reply to #{post.user.username}"}
               >
                 Reply
               </button>
-              <button :if={post.user_id == @user_id} phx-click="edit" phx-value-id={post.id}>
+              <button :if={Policy.can?(@user, :edit, post)} phx-click="edit" phx-value-id={post.id}>
                 Edit
               </button>
               <button
-                :if={post.user_id == @user_id}
+                :if={post.user_id == @user.id and Policy.can?(@user, :delete, post)}
                 phx-click="delete"
                 phx-value-id={post.id}
                 data-confirm="Delete this post?"
               >
                 Delete
               </button>
+              <button
+                :if={post.user_id != @user.id and Policy.can?(@user, :delete, post)}
+                phx-click="remove"
+                phx-value-id={post.id}
+              >
+                Remove
+              </button>
             </p>
           </div>
         </article>
-        <.threads threads={replies} user_id={@user_id} />
+        <.threads threads={replies} user={@user} topic={@topic} />
       </li>
     </ol>
     """
@@ -111,12 +124,32 @@ defmodule ElxrBBWeb.Components do
     who = event.actor && event.actor.username
 
     case event.type do
-      :user_joined -> "#{who} joined"
-      :forum_created -> "The forum “#{event.record.name}” opened"
-      :topic_started -> "#{who} started “#{event.record.title}”"
-      :reply_posted -> "#{who} replied in “#{event.record.topic.title}”"
-      :post_edited -> "#{who} edited a post in “#{event.record.topic.title}”"
-      :post_deleted -> "#{who} deleted a post in “#{event.record.topic.title}”"
+      :user_joined ->
+        "#{who} joined"
+
+      :forum_created ->
+        "The forum “#{event.record.name}” opened"
+
+      :topic_started ->
+        "#{who} started “#{event.record.title}”"
+
+      :reply_posted ->
+        "#{who} replied in “#{event.record.topic.title}”"
+
+      :post_edited ->
+        "#{who} edited a post in “#{event.record.topic.title}”"
+
+      :post_deleted when event.actor_id == event.record.user_id ->
+        "#{who} deleted a post in “#{event.record.topic.title}”"
+
+      :post_deleted ->
+        "A moderator removed a post in “#{event.record.topic.title}”"
+
+      :topic_locked ->
+        "“#{event.record.title}” was locked"
+
+      :topic_unlocked ->
+        "“#{event.record.title}” was unlocked"
     end
   end
 

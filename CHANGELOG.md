@@ -5,6 +5,7 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
+- Lesson 15: roles, moderation and an audit log that cannot be changed
 - Lesson 14: notifications about replies, live on every page and by email
 - Lesson 13: writing from the browser, with a limit on posts
 - Lesson 12: accounts, sign-in by email link or password, and limits on sign-in
