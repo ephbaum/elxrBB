@@ -10,9 +10,9 @@ produces exactly that commit.
 
 ## Where it stands
 
-Lessons 1 to 12 are done. Anyone can read the forum, and it updates while you watch.
-Members sign in with a link sent by email, or with a password if they set one. They
-cannot write yet, so forums, topics and replies are still made from `iex`.
+Lessons 1 to 13 are done. Anyone can read the forum, and it updates while you watch.
+Members sign in with a link sent by email, and can start topics, reply, and edit or
+delete their own posts. Forums are still made from `iex`.
 
 - PostgreSQL holds the board. Its constraints, transactions and row locks keep the
   data right when many people write at once.

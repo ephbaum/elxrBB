@@ -56,8 +56,13 @@ defmodule ElxrBBWeb.Components do
     end)
   end
 
-  @doc "Shows threads as nested lists. Each thread shows its replies with this same function."
+  @doc """
+  Shows threads as nested lists. Each thread shows its replies with this same function.
+
+  A member gets buttons to reply, and to change their own posts.
+  """
   attr :threads, :list, required: true
+  attr :user_id, :integer, default: nil, doc: "The member who is looking, if any"
 
   def threads(assigns) do
     ~H"""
@@ -72,9 +77,29 @@ defmodule ElxrBBWeb.Components do
               <span :if={post.edited_at}>(edited)</span>
             </p>
             <p class="body">{post.body}</p>
+            <p :if={@user_id} class="actions">
+              <button
+                phx-click="reply"
+                phx-value-id={post.id}
+                aria-label={"Reply to #{post.user.username}"}
+              >
+                Reply
+              </button>
+              <button :if={post.user_id == @user_id} phx-click="edit" phx-value-id={post.id}>
+                Edit
+              </button>
+              <button
+                :if={post.user_id == @user_id}
+                phx-click="delete"
+                phx-value-id={post.id}
+                data-confirm="Delete this post?"
+              >
+                Delete
+              </button>
+            </p>
           </div>
         </article>
-        <.threads threads={replies} />
+        <.threads threads={replies} user_id={@user_id} />
       </li>
     </ol>
     """

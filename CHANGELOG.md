@@ -5,6 +5,7 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
+- Lesson 13: writing from the browser, with a limit on posts
 - Lesson 12: accounts, sign-in by email link or password, and limits on sign-in
   attempts and link emails
 - Lesson 11: jobs that are saved with the change, and new topics posted to a chat room
