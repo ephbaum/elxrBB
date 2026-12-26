@@ -119,7 +119,7 @@ defmodule ElxrBB.Board do
     changeset =
       %Post{topic_id: topic.id, user_id: user.id}
       |> Post.changeset(attrs)
-      |> validate_parent(topic.id)
+      |> put_parent(topic.id)
 
     with {:ok, post} <- Repo.insert(changeset),
          {1, _} <- Repo.update_all(count_post(topic, user, post), []) do
@@ -139,12 +139,16 @@ defmodule ElxrBB.Board do
       ]
   end
 
-  defp validate_parent(changeset, topic_id) do
-    Changeset.validate_change(changeset, :parent_id, fn :parent_id, id ->
-      live = from p in Post, where: p.topic_id == ^topic_id and is_nil(p.deleted_at)
+  defp put_parent(changeset, topic_id) do
+    live = from p in Post, where: p.topic_id == ^topic_id and is_nil(p.deleted_at)
 
-      if Repo.get(live, id), do: [], else: [parent_id: "is not a post in this topic"]
-    end)
+    with id when id != nil <- Changeset.get_change(changeset, :parent_id),
+         nil <- Repo.get(live, id) do
+      Changeset.add_error(changeset, :parent_id, "is not a post in this topic")
+    else
+      nil -> changeset
+      parent -> Post.put_under(changeset, parent)
+    end
   end
 
   @doc "Changes the text of a post. Only its author may do this."
@@ -314,24 +318,93 @@ defmodule ElxrBB.Board do
   @spec list_forums() :: [Forum.t()]
   def list_forums, do: Repo.all(from f in Forum, order_by: f.id)
 
-  @doc "Lists a forum's topics with their authors, the most recently posted in first."
-  @spec list_topics(id()) :: [Topic.t()]
-  def list_topics(forum_id) do
-    Repo.all(
-      from t in Topic,
-        where: t.forum_id == ^forum_id,
-        order_by: [desc: t.last_post_id],
-        preload: :user
-    )
+  @topics_per_page 30
+  @posts_per_page 50
+
+  @doc """
+  Lists a page of a forum's topics with their authors, the most recently posted in first.
+
+  The first page needs nothing else. For the next one, pass the `:last_post_id` of the
+  last topic as `:before`.
+  """
+  @spec list_topics(id(), before: id() | nil) :: [Topic.t()]
+  def list_topics(forum_id, opts \\ []) do
+    forum_id
+    |> topics_before(opts[:before])
+    |> order_by(desc: :last_post_id)
+    |> limit(@topics_per_page)
+    |> preload(:user)
+    |> Repo.all()
   end
 
-  @doc "Lists a topic's posts with their authors, oldest first. Deleted ones have no text."
-  @spec list_posts(id()) :: [Post.t()]
-  def list_posts(topic_id) do
-    from(p in Post, where: p.topic_id == ^topic_id, order_by: p.id, preload: :user)
+  @doc "Says where the page after `topics` starts, or returns `nil` if there is none."
+  @spec next_topics(id(), [Topic.t()]) :: id() | nil
+  def next_topics(_forum_id, []), do: nil
+
+  def next_topics(forum_id, topics) do
+    last = List.last(topics).last_post_id
+    if forum_id |> topics_before(last) |> Repo.exists?(), do: last
+  end
+
+  defp topics_before(forum_id, nil), do: from(t in Topic, where: t.forum_id == ^forum_id)
+
+  defp topics_before(forum_id, last_post_id) do
+    from t in topics_before(forum_id, nil), where: t.last_post_id < ^last_post_id
+  end
+
+  @doc """
+  Lists a page of a topic's posts with their authors, in reading order.
+
+  Every post is followed by its replies. The page starts at the post `:from`, or at the
+  first one. Deleted posts have no text.
+  """
+  @spec list_posts(id(), from: id() | nil) :: [Post.t()]
+  def list_posts(topic_id, opts \\ []) do
+    topic_id
+    |> posts_from(path_of(topic_id, opts[:from]))
+    |> order_by(:path)
+    |> limit(@posts_per_page)
+    |> preload(:user)
     |> Repo.all()
     |> Enum.map(&Post.redact/1)
   end
+
+  @doc """
+  Finds the pages next to a page of posts.
+
+  Returns the id of the post that each one starts at, or `nil` if there is none.
+  """
+  @spec neighbours(id(), [Post.t()]) :: {previous :: id() | nil, next :: id() | nil}
+  def neighbours(_topic_id, []), do: {nil, nil}
+
+  def neighbours(topic_id, posts) do
+    first = posts |> hd() |> Post.path()
+    last = posts |> List.last() |> Post.path()
+    in_topic = from p in Post, where: p.topic_id == ^topic_id, select: p.id
+
+    previous =
+      Repo.all(
+        from p in in_topic,
+          where: p.path < ^first,
+          order_by: [desc: p.path],
+          limit: @posts_per_page
+      )
+
+    next = Repo.one(from p in in_topic, where: p.path > ^last, order_by: p.path, limit: 1)
+    {List.last(previous), next}
+  end
+
+  defp path_of(_topic_id, nil), do: nil
+
+  # A post from another topic has no place in this one, so the page starts at the top.
+  defp path_of(topic_id, id) do
+    Repo.one(from p in Post, where: p.topic_id == ^topic_id and p.id == ^id, select: p.path)
+  end
+
+  defp posts_from(topic_id, nil), do: from(p in Post, where: p.topic_id == ^topic_id)
+
+  defp posts_from(topic_id, path),
+    do: from(p in posts_from(topic_id, nil), where: p.path >= ^path)
 
   ## Saving and announcing
 

@@ -2,20 +2,29 @@ defmodule ElxrBB.Board.Thread do
   @moduledoc """
   Arranges a topic's posts by who answered whom.
 
-  The posts are stored as a flat list, each with the id of its parent. A thread is a
-  post together with the threads that answer it.
+  The posts are stored as a flat list, each with the ids of the posts above it. A thread
+  is a post together with the threads that answer it.
   """
 
   alias ElxrBB.Board.Post
 
   @type t :: %{post: Post.t(), replies: [t()]}
 
-  @doc "Turns a list of posts into threads, oldest first at every level."
+  @doc """
+  Turns a list of posts, in reading order, into threads.
+
+  The list can be one page of a long topic. A post whose parent is on an earlier page
+  starts a thread of its own.
+  """
   @spec build([Post.t()]) :: [t()]
   def build(posts) do
+    here = MapSet.new(posts, & &1.id)
+
     posts
-    |> Enum.sort_by(& &1.id)
-    |> Enum.group_by(& &1.parent_id)
+    |> Enum.group_by(fn post ->
+      parent = List.last(post.ancestors)
+      if parent in here, do: parent
+    end)
     |> replies_to(nil)
   end
 

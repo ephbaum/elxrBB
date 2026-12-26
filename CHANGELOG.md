@@ -5,6 +5,7 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
+- Lesson 16: pages for long topics and forums, and full-text search
 - Lesson 15: roles, moderation and an audit log that cannot be changed
 - Lesson 14: notifications about replies, live on every page and by email
 - Lesson 13: writing from the browser, with a limit on posts

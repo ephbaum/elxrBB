@@ -26,13 +26,18 @@ defmodule ElxrBBWeb.TopicLive do
           |> assign(topic: topic, page_title: topic.title, news: nil, me: me(socket))
           |> write(:topic)
           |> assign(focus: false)
-          |> load()
 
         {:ok, socket}
 
       {:error, _reason} ->
         raise NotFoundError
     end
+  end
+
+  # Runs after `mount`, and again when a link leads to another page of the same topic.
+  @impl true
+  def handle_params(params, _uri, socket) do
+    {:noreply, socket |> assign(from: Param.id(params, "from")) |> load()}
   end
 
   @impl true
@@ -65,8 +70,8 @@ defmodule ElxrBBWeb.TopicLive do
 
   def handle_event("save", %{"post" => params}, socket) do
     with :ok <- Limits.write(socket.assigns.me),
-         {:ok, _post} <- save(socket.assigns, params["body"]) do
-      {:noreply, write(socket, :topic)}
+         {:ok, post} <- save(socket.assigns, params["body"]) do
+      {:noreply, socket |> write(:topic) |> load() |> show(post)}
     else
       :error ->
         {:noreply, socket |> fill(params) |> put_flash(:error, "Not so fast. Wait a minute.")}
@@ -95,6 +100,15 @@ defmodule ElxrBBWeb.TopicLive do
 
   defp report(socket, {:ok, _record}), do: socket
   defp report(socket, {:error, _reason}), do: put_flash(socket, :error, "You cannot do that.")
+
+  # A new post can belong on another page. Go there, so that its author sees it.
+  defp show(socket, post) do
+    if Enum.any?(socket.assigns.posts, &(&1.id == post.id)),
+      do: socket,
+      else: push_patch(socket, to: page_path(socket.assigns.topic, post.id))
+  end
+
+  defp page_path(topic, from), do: ~p"/topics/#{topic}?#{[from: from]}" <> "#post-#{from}"
 
   # Who is writing always comes from the session, and never from the browser.
   defp save(%{writing: writing, topic: topic, me: %{id: me}}, body) do
@@ -136,8 +150,10 @@ defmodule ElxrBBWeb.TopicLive do
   defp label({:remove, post}), do: "Why do you remove the post by #{post.user.username}?"
 
   defp load(socket) do
-    posts = Board.list_posts(socket.assigns.topic.id)
-    assign(socket, posts: posts, threads: Thread.build(posts))
+    %{topic: topic, from: from} = socket.assigns
+    posts = Board.list_posts(topic.id, from: from)
+    {previous, next} = Board.neighbours(topic.id, posts)
+    assign(socket, posts: posts, threads: Thread.build(posts), previous: previous, next: next)
   end
 
   @impl true
@@ -146,7 +162,9 @@ defmodule ElxrBBWeb.TopicLive do
     <Layouts.app flash={@flash} online={@online} account={@current_account} unread={@unread}>
       <h1>{@topic.title}</h1>
       <p class="meta" id="readers">{@readers} reading this now</p>
+      <.page_link :if={@previous} to={page_path(@topic, @previous)}>Earlier posts</.page_link>
       <.threads threads={@threads} user={@me} topic={@topic} />
+      <.page_link :if={@next} to={page_path(@topic, @next)}>Later posts</.page_link>
       <p class="news" role="status">{@news}</p>
 
       <button :if={Policy.can?(@me, :lock, @topic)} phx-click="lock">

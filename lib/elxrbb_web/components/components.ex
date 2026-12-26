@@ -4,6 +4,7 @@ defmodule ElxrBBWeb.Components do
   use ElxrBBWeb, :html
 
   alias ElxrBB.Board.{Event, Policy}
+  alias Phoenix.LiveView.JS
 
   @doc "Shows a time, in a form that both people and programs can read."
   attr :at, DateTime, required: true
@@ -64,6 +65,7 @@ defmodule ElxrBBWeb.Components do
   attr :threads, :list, required: true
   attr :user, :any, default: nil, doc: "The member who is looking, if any"
   attr :topic, :any, required: true
+  attr :under, :any, default: nil, doc: "The id of the post above these, if any"
 
   def threads(assigns) do
     ~H"""
@@ -80,6 +82,12 @@ defmodule ElxrBBWeb.Components do
               <.link navigate={~p"/users/#{post.user}"}>{post.user.username}</.link>
               <.time at={post.inserted_at} />
               <span :if={post.edited_at}>(edited)</span>
+              <.link
+                :if={post.parent_id != @under}
+                patch={~p"/topics/#{@topic}?#{[from: post.parent_id]}" <> "#post-#{post.parent_id}"}
+              >
+                answers an earlier post
+              </.link>
             </p>
             <p class="body">{post.body}</p>
             <p :if={@user} class="actions">
@@ -112,9 +120,26 @@ defmodule ElxrBBWeb.Components do
             </p>
           </div>
         </article>
-        <.threads threads={replies} user={@user} topic={@topic} />
+        <.threads threads={replies} user={@user} topic={@topic} under={post.id} />
       </li>
     </ol>
+    """
+  end
+
+  @doc """
+  A link to another part of a long list.
+
+  The page stays open and only the list changes, so this also moves the focus to the
+  start of the content. Otherwise it would stay on the link, far below.
+  """
+  attr :to, :string, required: true
+  slot :inner_block, required: true
+
+  def page_link(assigns) do
+    ~H"""
+    <p>
+      <.link patch={@to} phx-click={JS.focus(to: "#content")}>{render_slot(@inner_block)}</.link>
+    </p>
     """
   end
 

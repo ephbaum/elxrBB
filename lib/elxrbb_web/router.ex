@@ -22,6 +22,7 @@ defmodule ElxrBBWeb.Router do
       live "/forums/:id", ForumLive
       live "/topics/:id", TopicLive
       live "/users/:id", UserLive
+      live "/search", SearchLive
       live "/sign-in", SignInLive
       live "/sign-in/:token", LinkLive
     end
