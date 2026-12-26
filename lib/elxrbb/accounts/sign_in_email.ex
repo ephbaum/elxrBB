@@ -21,7 +21,7 @@ defmodule ElxrBB.Accounts.SignInEmail do
 
     new()
     |> to(email)
-    |> from(Application.fetch_env!(:elxrbb, __MODULE__)[:from])
+    |> from(Application.fetch_env!(:elxrbb, Mailer)[:from])
     |> subject("Sign in to elxrBB")
     |> text_body("""
     Open this page to sign in:

@@ -34,6 +34,7 @@ defmodule ElxrBBWeb.Layouts do
   attr :flash, :map, required: true
   attr :online, :integer, required: true
   attr :account, :any, required: true, doc: "The account of the visitor, or nil"
+  attr :unread, :integer, required: true
   slot :inner_block, required: true
 
   def app(assigns) do
@@ -44,6 +45,11 @@ defmodule ElxrBBWeb.Layouts do
       <span id="online">{@online} online</span>
       <nav aria-label="Account">
         <.link :if={!@account} navigate={~p"/sign-in"}>Sign in</.link>
+        <span :if={@account} id="unread" role="status">
+          <.link href={~p"/notifications"}>
+            Replies<span :if={@unread > 0}> ({@unread} new)</span>
+          </.link>
+        </span>
         <.link :if={@account} href={~p"/settings"}>{@account.user.username}</.link>
         <.form :if={@account} for={%{}} id="sign-out" action={~p"/sign-out"}>
           <button>Sign out</button>

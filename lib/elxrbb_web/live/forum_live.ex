@@ -60,7 +60,7 @@ defmodule ElxrBBWeb.ForumLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.app flash={@flash} online={@online} account={@current_account}>
+    <Layouts.app flash={@flash} online={@online} account={@current_account} unread={@unread}>
       <h1>{@forum.name}</h1>
       <p :if={@forum.description}>{@forum.description}</p>
       <p :if={@topics == []}>There are no topics yet.</p>

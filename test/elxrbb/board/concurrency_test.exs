@@ -6,6 +6,7 @@ defmodule ElxrBB.Board.ConcurrencyTest do
   alias Ecto.Adapters.SQL.Sandbox
   alias ElxrBB.{Accounts, Board}
   alias ElxrBB.Board.{Forum, Post, Topic, User}
+  alias ElxrBB.Notifications.Notification
   alias ElxrBB.Repo
 
   # In the sandbox a test has one connection, so its requests can never meet. These
@@ -13,7 +14,10 @@ defmodule ElxrBB.Board.ConcurrencyTest do
   setup do
     on_exit(fn ->
       Sandbox.unboxed_run(Repo, fn ->
-        Enum.each([Oban.Job, Post, Topic, Forum, Accounts.Account, User], &Repo.delete_all/1)
+        Enum.each(
+          [Oban.Job, Notification, Post, Topic, Forum, Accounts.Account, User],
+          &Repo.delete_all/1
+        )
       end)
     end)
 
