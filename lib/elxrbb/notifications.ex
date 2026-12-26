@@ -82,6 +82,13 @@ defmodule ElxrBB.Notifications do
     if count > 0, do: tell(user_id), else: :ok
   end
 
+  @doc "Deletes all notifications of a user."
+  @spec forget(pos_integer()) :: :ok
+  def forget(user_id) do
+    Repo.delete_all(from n in Notification, where: n.user_id == ^user_id)
+    :ok
+  end
+
   ## Email
 
   @doc "Lists what a user has neither seen nor been sent, oldest first."

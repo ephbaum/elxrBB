@@ -15,6 +15,7 @@ defmodule ElxrBB.Board.Event do
 
   @type type ::
           :user_joined
+          | :user_left
           | :forum_created
           | :topic_started
           | :reply_posted

@@ -40,6 +40,7 @@ defmodule ElxrBBWeb.Router do
 
     post "/session", SessionController, :create
     post "/sign-out", SessionController, :delete
+    post "/delete-account", SessionController, :delete_account
   end
 
   if Mix.env() == :dev do

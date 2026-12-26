@@ -9,7 +9,7 @@ defmodule ElxrBB.Accounts do
   import Ecto.Query
 
   alias ElxrBB.Accounts.{Account, Link, Session, SignInEmail, Token}
-  alias ElxrBB.{Board, Repo}
+  alias ElxrBB.{Board, Notifications, Repo}
 
   @link_minutes 15
   @session_days 14
@@ -143,6 +143,39 @@ defmodule ElxrBB.Accounts do
     DateTime.diff(DateTime.utc_now(), session.inserted_at, :minute) < @recent_minutes
   end
 
+  ## Leaving
+
+  @doc """
+  Deletes a member's account, and everything that is only there because of it.
+
+  Their posts stay, without their name. Returns the sessions that ended. As with a
+  password, the member has to have signed in recently.
+  """
+  @spec delete_account(Session.t()) ::
+          {:ok, [Session.t()]} | {:error, :sign_in_again | :not_allowed}
+  def delete_account(%Session{account: account} = session) do
+    if recent?(session) do
+      sessions = Repo.all(from s in Session, where: s.account_id == ^account.id)
+
+      with {:ok, _user} <- Board.leave(account.user_id, fn _user -> forget(account) end) do
+        {:ok, sessions}
+      end
+    else
+      {:error, :sign_in_again}
+    end
+  end
+
+  # The database deletes the sessions together with the account.
+  defp forget(account) do
+    Repo.delete_all(from l in Link, where: l.email == ^account.email)
+    Repo.delete_all(from j in sign_in_jobs(), where: j.args["email"] == ^account.email)
+    Notifications.forget(account.user_id)
+    Repo.delete_all(from a in Account, where: a.id == ^account.id)
+    {:ok, nil}
+  end
+
+  defp sign_in_jobs, do: from(j in Oban.Job, where: j.worker == ^inspect(SignInEmail))
+
   ## Preferences
 
   @spec set_preferences(Account.t(), map()) ::
@@ -193,11 +226,21 @@ defmodule ElxrBB.Accounts do
     List.first(sessions)
   end
 
-  @doc "Deletes links and sessions that are too old to use."
+  @doc """
+  Deletes links and sessions that are too old to use, and the addresses in the jobs
+  that sent the links.
+  """
   @spec delete_expired() :: :ok
   def delete_expired do
     Repo.delete_all(from l in Link, where: l.inserted_at <= ago(@link_minutes, "minute"))
     Repo.delete_all(from s in Session, where: s.inserted_at <= ago(@session_days, "day"))
+
+    Repo.delete_all(
+      from j in sign_in_jobs(),
+        where: j.state in ["completed", "cancelled", "discarded"],
+        where: j.inserted_at <= ago(1, "hour")
+    )
+
     :ok
   end
 end

@@ -5,6 +5,8 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
+- Lesson 17: members can delete their account, and email addresses leave finished jobs
+  within hours
 - Lesson 16: pages for long topics and forums, and full-text search
 - Lesson 15: roles, moderation and an audit log that cannot be changed
 - Lesson 14: notifications about replies, live on every page and by email

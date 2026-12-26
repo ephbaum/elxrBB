@@ -32,6 +32,10 @@ defmodule ElxrBB.Board.PolicyTest do
           {[], :suspend, @admin},
           {[@admin], :set_role, @other_admin},
           {[], :set_role, @admin},
+          {[@member], :leave, @member},
+          {[], :leave, @other_member},
+          {[], :leave, @admin},
+          {[], :set_role, %{@other_member | deleted_at: ~U[2026-01-01 00:00:00Z]}},
           {[], :something_new, nil}
         ] do
       may = Enum.filter(@everyone, &Policy.can?(&1, action, record))
@@ -45,5 +49,14 @@ defmodule ElxrBB.Board.PolicyTest do
     refute Policy.can?(suspended, :reply, %Topic{})
     refute Policy.can?(suspended, :edit, %Post{user_id: suspended.id})
     refute Policy.can?(suspended, :read_audit_log)
+  end
+
+  test "someone who is suspended may still leave, and then do nothing at all" do
+    suspended = %{@member | suspended_at: DateTime.utc_now()}
+    assert Policy.can?(suspended, :leave, suspended)
+
+    gone = %{@member | deleted_at: DateTime.utc_now()}
+    refute Policy.can?(gone, :leave, gone)
+    refute Policy.can?(gone, :start_topic)
   end
 end
