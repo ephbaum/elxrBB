@@ -54,6 +54,9 @@ defmodule ElxrBB.MixProject do
       {:postgrex, "~> 0.20"},
       {:oban, "~> 2.24"},
       {:req, "~> 0.7"},
+      {:swoosh, "~> 1.19"},
+      {:pbkdf2_elixir, "~> 2.3"},
+      {:phoenix_ecto, "~> 4.6"},
       {:lazy_html, "~> 0.1", only: :test}
     ]
   end

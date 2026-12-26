@@ -4,6 +4,7 @@ defmodule ElxrBBWeb.Router do
   pipeline :browser do
     plug :accepts, ["html"]
     plug :fetch_session
+    plug :fetch_live_flash
     plug :put_root_layout, html: {ElxrBBWeb.Layouts, :root}
     plug :protect_from_forgery
 
@@ -16,10 +17,23 @@ defmodule ElxrBBWeb.Router do
   scope "/", ElxrBBWeb do
     pipe_through :browser
 
-    live_session :public, on_mount: ElxrBBWeb.Online do
+    live_session :public, on_mount: [ElxrBBWeb.Auth, ElxrBBWeb.Online] do
       live "/", ForumsLive
       live "/forums/:id", ForumLive
       live "/topics/:id", TopicLive
+      live "/sign-in", SignInLive
+      live "/sign-in/:token", LinkLive
     end
+
+    live_session :members, on_mount: [{ElxrBBWeb.Auth, :required}, ElxrBBWeb.Online] do
+      live "/settings", SettingsLive
+    end
+
+    post "/session", SessionController, :create
+    post "/sign-out", SessionController, :delete
+  end
+
+  if Mix.env() == :dev do
+    forward "/dev/mailbox", Plug.Swoosh.MailboxPreview
   end
 end

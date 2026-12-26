@@ -42,7 +42,7 @@ defmodule ElxrBBWeb.TopicLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.app online={@online}>
+    <Layouts.app flash={@flash} online={@online} account={@current_account}>
       <h1>{@topic.title}</h1>
       <p class="meta" id="readers">{@readers} reading this now</p>
       <.threads threads={@threads} />

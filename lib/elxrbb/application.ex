@@ -12,6 +12,7 @@ defmodule ElxrBB.Application do
       {ElxrBB.Board.Supervisor, :board},
       {Oban, Application.fetch_env!(:elxrbb, Oban)},
       {Phoenix.PubSub, name: ElxrBB.PubSub},
+      ElxrBB.RateLimit,
       ElxrBBWeb.Endpoint
     ]
 

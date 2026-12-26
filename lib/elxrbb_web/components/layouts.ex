@@ -18,6 +18,8 @@ defmodule ElxrBBWeb.Layouts do
         </script>
         <script defer src={~p"/vendor/phoenix_live_view.min.js"}>
         </script>
+        <script defer src={~p"/vendor/phoenix_html.js"}>
+        </script>
         <script defer src={~p"/app.js"}>
         </script>
       </head>
@@ -29,7 +31,9 @@ defmodule ElxrBBWeb.Layouts do
   end
 
   @doc "The header and the main area. Each page puts its content inside."
+  attr :flash, :map, required: true
   attr :online, :integer, required: true
+  attr :account, :any, required: true, doc: "The account of the visitor, or nil"
   slot :inner_block, required: true
 
   def app(assigns) do
@@ -38,8 +42,17 @@ defmodule ElxrBBWeb.Layouts do
     <header>
       <.link navigate={~p"/"}>elxrBB</.link>
       <span id="online">{@online} online</span>
+      <nav aria-label="Account">
+        <.link :if={!@account} navigate={~p"/sign-in"}>Sign in</.link>
+        <.link :if={@account} href={~p"/settings"}>{@account.user.username}</.link>
+        <.form :if={@account} for={%{}} id="sign-out" action={~p"/sign-out"}>
+          <button>Sign out</button>
+        </.form>
+      </nav>
     </header>
     <main id="content" tabindex="-1">
+      <p :if={text = Phoenix.Flash.get(@flash, :info)} class="flash" role="status">{text}</p>
+      <p :if={text = Phoenix.Flash.get(@flash, :error)} class="flash" role="alert">{text}</p>
       {render_slot(@inner_block)}
     </main>
     """

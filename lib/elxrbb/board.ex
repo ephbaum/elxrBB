@@ -21,11 +21,18 @@ defmodule ElxrBB.Board do
 
   ## Changing
 
-  @doc "Adds a user. Usernames that differ only by case count as the same name."
-  @spec create_user(map()) :: {:ok, User.t()} | invalid()
-  def create_user(attrs) do
+  @doc """
+  Adds a user. Usernames that differ only by case count as the same name.
+
+  Pass a function as `also` to save something else with the user. It runs in the
+  same transaction, and the user is not saved if it returns an error.
+  """
+  @spec create_user(map(), (User.t() -> {:ok, term()} | invalid())) ::
+          {:ok, User.t()} | invalid()
+  def create_user(attrs, also \\ fn _user -> {:ok, nil} end) do
     change(:user_joined, fn ->
-      with {:ok, user} <- %User{} |> User.changeset(attrs) |> Repo.insert() do
+      with {:ok, user} <- %User{} |> User.changeset(attrs) |> Repo.insert(),
+           {:ok, _result} <- also.(user) do
         {:ok, {user, user}}
       end
     end)
